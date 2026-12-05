@@ -776,3 +776,9 @@ a.etq-fv:hover { text-decoration: none; background: #4a401f; }
 /* Huit rubriques dans la barre du bas des téléphones : chacune prend la largeur de son libellé et une part égale du reste
    (à parts égales, « Aujourd'hui », « Anomalies » et « Mes objets » débordaient de leur case à 375 px de large). */
 @media (max-width: 640px) { .nav a { flex: 1 1 auto; padding-left: 0; padding-right: 0; } }
+/* Artisanat en cartes (05/12/2026, arbitrage d'Emmanuel) : la ligne du chemin passe à la ligne au lieu de déborder. Depuis le
+   lot affichage du même jour, « patron à l'hôtel des ventes, à partir de 7 po 33 (vendu autour de 4 po sur 7 jours) » demande
+   445 px dans une case de 203 à 375 px de large : le document passait de 375 à 498 px, la page glissait de côté et la barre du
+   bas, fixée sur la largeur du document, perdait ses dernières rubriques. Mesuré : 131 lignes sur 163 débordaient à 375 px,
+   30 à 520, 2 à 640, aucune au-delà ; en tableau (au-dessus de 860 px) rien ne change. */
+@media (max-width: 860px) { .liste.art .ch { white-space: normal; } }

@@ -43,6 +43,7 @@ h3 { font-size: 15px; margin: 0; font-weight: 650; }
 .marque:hover { text-decoration: none; }
 .marque svg { width: 22px; height: 22px; flex: none; }
 .marque span { color: var(--fg-3); font-weight: 450; font-size: 12.5px; }
+.mq-t { font-weight: inherit; }
 .nav { display: flex; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 6px; color: var(--fg-2); padding: 7px 10px; border-radius: 9px; font-size: 13.5px; white-space: nowrap; }
 .nav a svg { width: 16px; height: 16px; flex: none; display: none; }
@@ -392,15 +393,19 @@ details.suite > summary { cursor: pointer; color: var(--fg-2); font-size: 13px; 
 }
 @media (max-width: 640px) {
   body { padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
-  .tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; padding: 8px 16px 10px; background: var(--bg); backdrop-filter: none; }
-  .marque { grid-area: 1 / 1; overflow: hidden; }
-  .photo { grid-area: 1 / 2; }
-  .photo .pd.court { display: none; }
-  .recherche { grid-area: 2 / 1 / 3 / -1; max-width: none; }
+  /* en-tête sur une ligne (05/12/2026) : la pièce, le champ de recherche, l'âge de la photo */
+  .tete { flex-wrap: nowrap; gap: 10px; padding: 8px 12px; background: var(--bg); backdrop-filter: none; }
+  .marque { flex: none; }
+  .mq-t { display: none; }
+  .marque svg { width: 26px; height: 26px; }
+  .photo { margin-left: 0; flex: none; padding: 6px 10px 6px 9px; }
+  .photo .pd { display: none; }
+  .recherche { flex: 1 1 auto; min-width: 0; max-width: none; }
+  #suggestions { position: fixed; left: 8px; right: 8px; top: 58px; }
   figcaption .pp { display: none; }
   .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--bg-1) 94%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 4px; }
-  .nav a { flex: 1 1 0; flex-direction: column; gap: 2px; padding: 5px 2px; font-size: 11.5px; min-width: 0; }
-  .nav a svg { display: block; width: 20px; height: 20px; }
+  .nav a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11.5px; min-width: 0; min-height: 50px; }
+  .nav a svg { display: block; width: 22px; height: 22px; }
   .nav a.actif { background: var(--bg-3); color: var(--accent); }
   main { padding: 14px 16px 20px; }
   h1 { font-size: 21px; }
@@ -471,7 +476,7 @@ details.suite > summary { cursor: pointer; color: var(--fg-2); font-size: 13px; 
   .liste.art .dem span { display: none; }
   .liste.art .dem::after { content: "\00a0/j"; color: var(--fg-3); font-size: 11px; font-weight: 400; }
   .liste.art td.c-c .ecoul { min-width: 0; }
-  .liste.art td.c-c .ecoul::before { content: "écoul."; font-size: 11px; color: var(--fg-3); }
+  .liste.art td.c-c .ecoul::before { content: "part vendue"; font-size: 11px; color: var(--fg-3); }
   /* la marge et sa rentabilité passent à la ligne plutôt que de recouvrir la demande */
   .liste.art td.c-b { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; white-space: normal; text-align: left; }
   .liste.art td.c-b .renta { margin: 0; }
@@ -645,11 +650,7 @@ a.etq-fv:hover { text-decoration: none; background: #4a401f; }
   .liste.fav .dem::after { content: "\00a0vendus/j"; color: var(--fg-3); font-size: 11px; font-weight: 400; }
   .liste.fav tr.nc td.c-c .nd { display: none; }
 }
-@media (max-width: 640px) {
-  /* six rubriques dans la navigation basse */
-  .nav { gap: 2px; padding-left: 4px; padding-right: 4px; }
-  .nav a { font-size: 10.5px; padding-left: 0; padding-right: 0; }
-}
+/* (les réglages de la barre du bas à six, sept puis huit rubriques ont été retirés le 05/12/2026 : cinq onglets) */
 /* Tension du marché (02/12/2026) : score de la fiche, pastille des listes, légende et trait du stock de fin de journée */
 .tn-score { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; font-size: 30px; font-weight: 650; line-height: 1.15; margin: 6px 0 4px; letter-spacing: -.01em; }
 .tn-score.fort { color: var(--up); } .tn-score.moyen { color: var(--warn); } .tn-score.deja { color: var(--down); }
@@ -677,8 +678,6 @@ a.etq-fv:hover { text-decoration: none; background: #4a401f; }
   .liste.tn .tn-c .pp { display: none; }
 }
 @media (max-width: 640px) {
-  /* sept rubriques dans la navigation basse depuis la page « En tension » */
-  .nav a { font-size: 10px; letter-spacing: -.01em; }
   .tuiles .cle-t .d { font-size: 11.5px; }
 }
 /* Fiche d'un plan : « Rentable à fabriquer ? » (02/12/2026). L'encadré reprend celui du verdict : à gauche la réponse, à
@@ -775,12 +774,148 @@ details.ar { background: var(--bg-1); border: 1px solid var(--line); border-radi
 .tv.an tbody tr[data-lien] { cursor: pointer; }
 .tv.an tbody tr[data-lien]:hover td { background: var(--bg-2); }
 .liste.an td.c-c { white-space: normal; }
-/* Huit rubriques dans la barre du bas des téléphones : chacune prend la largeur de son libellé et une part égale du reste
-   (à parts égales, « Aujourd'hui », « Anomalies » et « Mes objets » débordaient de leur case à 375 px de large). */
-@media (max-width: 640px) { .nav a { flex: 1 1 auto; padding-left: 0; padding-right: 0; } }
+/* Sous-rubriques d'un onglet (05/12/2026) : Vendre, Fabriquer et « Profil et plus » réunissent plusieurs pages, montrées
+   en pastilles sous l'en-tête. La rangée défile de côté sur un écran étroit, sans élargir le document. */
+.sous-nav { max-width: 1180px; margin: 0 auto; padding: 12px 16px 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sous-nav::-webkit-scrollbar { display: none; }
+.sous-nav[hidden] { display: none; }
+.sous-nav a { flex: none; color: var(--fg-2); background: var(--bg-1); border: 1px solid var(--line-2); border-radius: 999px; padding: 9px 14px; font-size: 13.5px; line-height: 1.3; white-space: nowrap; }
+.sous-nav a:hover { color: var(--fg); text-decoration: none; }
+.sous-nav a.actif { background: var(--bg-3); color: var(--fg); font-weight: 600; }
+.sous-nav:not([hidden]) + main { padding-top: 12px; }
+@media (max-width: 640px) { .sous-nav { gap: 5px; } .sous-nav a { padding: 9px 11px; font-size: 13px; } }
 /* Artisanat en cartes (05/12/2026, arbitrage d'Emmanuel) : la ligne du chemin passe à la ligne au lieu de déborder. Depuis le
    lot affichage du même jour, « patron à l'hôtel des ventes, à partir de 7 po 33 (vendu autour de 4 po sur 7 jours) » demande
    445 px dans une case de 203 à 375 px de large : le document passait de 375 à 498 px, la page glissait de côté et la barre du
    bas, fixée sur la largeur du document, perdait ses dernières rubriques. Mesuré : 131 lignes sur 163 débordaient à 375 px,
    30 à 520, 2 à 640, aucune au-delà ; en tableau (au-dessus de 860 px) rien ne change. */
 @media (max-width: 860px) { .liste.art .ch { white-space: normal; } }
+/* Accueil « Maintenant » et profil (05/12/2026, refonte). Une ligne de l'accueil : le nom et un détail à gauche ; à droite
+   un chiffre en grand (le prix auquel poster, ce que laisse une fabrication, le moins cher en vente) et dessous ce qui le
+   qualifie. Les cartes vont sur deux colonnes à partir de 900 px, comme les autres blocs du site. */
+.mn-profil { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -4px 0 14px; }
+.mn-m { display: inline-flex; align-items: baseline; gap: 6px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+.mn-m small { color: var(--accent); font-weight: 600; font-size: 12px; }
+.mn-profil .lien { font-size: 13px; margin-left: 4px; padding: 6px 0; }
+.mn-profil.vide-p { background: var(--accent-ghost); border: 1px solid var(--accent-2); border-radius: 12px; padding: 10px 14px; color: var(--fg); font-size: 13.5px; justify-content: space-between; }
+.mn-profil.vide-p > span { flex: 1 1 220px; min-width: 0; }
+.bouton { display: inline-block; background: var(--accent); color: #1a1508; font-weight: 650; border-radius: 999px; padding: 8px 16px; font-size: 13.5px; white-space: nowrap; }
+.bouton:hover { text-decoration: none; filter: brightness(1.08); }
+.mn-l { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 6px; margin: 0 -6px; border-top: 1px solid var(--line); border-radius: 8px; cursor: pointer; min-height: 52px; }
+.mn-l:hover { background: var(--bg-2); }
+.mn-n { min-width: 0; }
+.mn-n .nom { display: block; overflow-wrap: anywhere; }
+.mn-d { display: block; color: var(--fg-3); font-size: 12px; margin-top: 1px; }
+.mn-d .etq-f { vertical-align: 1px; }
+.mn-v { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
+.mn-g { font-size: 17px; font-weight: 650; white-space: nowrap; }
+.mn-plus, .mn-plus .prix { color: var(--up); }
+.mn-e { color: var(--fg-3); font-size: 11.5px; white-space: nowrap; }
+.mn-pil { display: inline-block; font-size: 12px; font-weight: 600; white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: var(--bg-3); color: var(--fg-2); }
+.mn-pil.vite { background: var(--up-ghost); color: var(--up); }
+.mn-pil.lent { background: var(--warn-ghost); color: var(--warn); }
+.mn-pil.mal { background: var(--down-ghost); color: var(--down); }
+.mn-marche { color: var(--fg-2); font-size: 13px; margin: 16px 0 0; text-align: center; line-height: 1.9; }
+.carte.mn .carte-sous { margin-bottom: 6px; }
+/* Les liens d'en-tête des cartes de l'accueil et de la ligne du marché gardent leur taille de texte, avec une zone de toucher plus haute. */
+.carte.mn .carte-tete .lien { padding: 9px 0 9px 12px; margin: -9px 0 -9px auto; }
+.mn-marche a { display: inline-block; padding: 7px 2px; }
+.md-blocs { margin-bottom: 12px; }
+/* Profil : une ligne par métier, sa puce, son genre (fabrication ou ramassage) et son niveau. */
+.pf-m { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 28px; }
+.pf-l { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); min-width: 0; }
+.pf-l .puce { flex: none; min-height: 34px; }
+.pf-t { color: var(--fg-3); font-size: 12px; flex: 1 1 auto; min-width: 0; }
+.pf-l .champ { flex: none; flex-direction: row; align-items: center; gap: 6px; padding: 0 4px 0 11px; }
+.pf-l .champ > span { margin: 0; }
+.pf-l .champ input[type=number] { width: 58px; padding: 8px 4px; }
+/* Lot 3 (05/12/2026) : le geste en une phrase au-dessus d'une liste, la méthode et les filtres repliés dessous
+   (details.pli), la liste de courses d'une recette (tr.lc). */
+.geste { margin: 0 0 12px; font-size: 14.5px; line-height: 1.45; color: var(--fg-2); max-width: 80ch; }
+.geste b { color: var(--fg); font-weight: 650; }
+.tn-vues { margin: 0 0 10px; }
+details.pli { background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px; margin: 0 0 10px; }
+.pli > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; color: var(--fg-2); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; list-style: none; }
+.pli > summary::-webkit-details-marker { display: none; }
+.pli > summary::before { content: "▸"; color: var(--fg-3); font-size: 11px; }
+.pli[open] > summary::before { content: "▾"; }
+.pli > summary b { color: var(--fg); font-weight: 600; }
+.pli > summary .compte { margin-left: auto; color: var(--fg-3); font-size: 12.5px; }
+.pli-n { background: var(--accent-ghost); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: 11.5px; font-weight: 600; }
+.pli-c { padding: 12px 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.pli-c > * { margin: 0; }
+.pli-r { margin-left: auto; color: var(--fg-3); font-size: 12.5px; }
+.lien-b { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.coches .compte { color: var(--fg-3); font-size: 12.5px; }
+.coches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; }
+.coches .lien-p { font-size: 13px; }
+.coche-note { color: var(--fg-3); font-size: 12.5px; }
+.coche { min-height: 32px; }
+.lc-b { background: none; border: 1px solid var(--line-2); border-radius: 999px; color: var(--fg-2); font-size: 12px; padding: 4px 10px; margin-top: 5px; }
+.lc-b:hover { color: var(--fg); }
+.lc-b[aria-expanded="true"] { background: var(--bg-3); color: var(--fg); }
+.liste.art tbody tr.lc td { background: var(--bg-2); padding: 10px 14px 12px; white-space: normal; }
+.lc-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 560px; }
+.lc-l li { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 13.5px; }
+.lc-q { color: var(--fg-3); text-align: right; font-variant-numeric: tabular-nums; }
+.lc-p { text-align: right; white-space: nowrap; }
+.liste .lc-n .sec { display: block; white-space: normal; }
+.lc-t { margin: 10px 0 0; font-size: 13px; color: var(--fg-2); }
+@media (max-width: 860px) {
+  /* Carte de recette : la marge d'une fabrication en tête, à droite du nom, qui passe à la ligne au lieu d'être coupé ;
+     le gain par jour d'un vendeur descend à gauche de la troisième ligne. */
+  .liste.art .nom { white-space: normal; overflow: visible; }
+  .liste.art td.c-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 6px; align-self: start; }
+  .liste.art td.c-tete .renta { margin: 0; }
+  .liste.art td.c-b { gap: 2px 3px; }
+  .liste.art tbody tr.lc { display: block; margin-top: -9px; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; padding: 0; }
+  .liste.art tbody tr.lc td { display: block; background: none; border: 0; padding: 4px 12px 12px; }
+}
+/* Lot 4 (05/12/2026) : fiche à deux niveaux. La décision en haut, avec la frise des ventes par heure (.v-heures) ;
+   chaque carte d'analyse devient un bloc replié (details.pli-k), son en-tête sert de poignée. */
+.v-heures { margin-top: 12px; border-top: 1px solid #3f3625; padding-top: 10px; }
+.vh-t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--fg-3); }
+.vh-m { display: inline-flex; align-items: center; gap: 5px; }
+.vh-m i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.vh-b { display: flex; align-items: flex-end; gap: 2px; height: 44px; margin-top: 8px; border-bottom: 1px solid var(--line-2); }
+.vh-b i { flex: 1 1 0; min-width: 0; border-radius: 2px 2px 0 0; }
+.vh-x { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; color: var(--fg-3); }
+details.pli-k { padding: 0; margin: 0 0 10px; }
+.pli-k > summary { cursor: pointer; list-style: none; margin: 0; padding: 12px 16px; min-height: 46px; }
+.pli-k > summary::-webkit-details-marker { display: none; }
+.pli-k > summary::before { content: "\25B8"; color: var(--fg-3); font-size: 11px; }
+.pli-k[open] > summary::before { content: "\25BE"; }
+.pli-k > summary:hover h3 { color: var(--accent); }
+.pli-a > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; }
+.pli-a > summary::-webkit-details-marker { display: none; }
+.pli-a > summary::before { content: "\25B8"; color: var(--fg-3); font-size: 11px; }
+.pli-a[open] > summary::before { content: "\25BE"; }
+.pli-a:not([open]) > summary h2 { margin: 0; }
+.pli-k-c { padding: 2px 16px 14px; min-width: 0; }
+.pli-k-c .g-tete { margin: 0 0 8px; }
+.pli-k-c .g-tete .segments { margin-left: 0; }
+.pli-k-c .grille-2 { margin-top: 0; }
+.pli-k-c .grille-2 > .carte { background: var(--bg-2); }
+@media (max-width: 860px) {
+  /* Fiche d'un plan : la source d'un composant (« hôtel des ventes (marchand : 20 pa, sans remise) ») prend sa
+     propre ligne dans la carte, au lieu d'écraser le nom et de pousser la page hors de l'écran (407 px mesurés à 375 px). */
+  .fab-plan .liste tbody tr { grid-template-areas: "objet objet tete" "a b b" "c c c"; max-height: none; }
+  .fab-plan .liste td.c-c { text-align: left; padding-left: 6px; font-size: 12.5px; color: var(--fg-2); }
+  .fab-plan .liste td.c-c, .fab-plan .liste td.c-c .nd { white-space: normal; }
+}
+@media (max-width: 640px) {
+  .pli-k > summary { padding: 11px 12px; }
+  .pli-k-c { padding: 2px 12px 12px; }
+  .pli-k > summary .pli-r { flex: 1 1 100%; margin-left: 19px; }
+}
+/* Lot 5 (05/12/2026) : étiquette ambre « à vérifier en jeu » (une donnée relevée hors du jeu), lexique de la Méthode. */
+.etq-v { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; background: var(--warn-ghost); color: var(--warn); border: 1px solid #6b4f1f; white-space: nowrap; vertical-align: 1px; }
+.lexique { margin: 8px 0 0; }
+.lexique > div { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.lexique dt { font-weight: 600; color: var(--fg); }
+.lexique dt small { display: block; font-weight: 400; font-size: 12px; color: var(--fg-3); }
+.lexique dd { margin: 0; color: var(--fg-2); }
+@media (max-width: 640px) {
+  .lexique > div { grid-template-columns: minmax(0, 1fr); }
+  .lexique dt small { display: inline; margin-left: 6px; }
+}

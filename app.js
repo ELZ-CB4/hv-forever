@@ -5,7 +5,9 @@
               #/artisanat?metier=&diff=&tri=&etat=&niveau=&q=  #/recette/<spell>  #/farm?type=&metier=&classe=&tri=&q=
               #/recherche?q=  #/mes-objets  #/methode  #/faveur?metier=&tri=&etat=&vue=&q=
               #/tension?vue=&niveau=&classe=&sc=&soutenu=&tri=&q=
-              #/anomalies?vue=&jour=&tri=&q=
+              #/anomalies?vue=&jour=&tri=&q=  #/profil  #/marche
+   Depuis le 05/12/2026 (refonte), #/accueil est « Que faire maintenant », réglé par le profil du lecteur (#/profil), et
+   l'ancien accueil (tuiles du jour, ce qui monte, baisse ou manque) ouvre la page #/marche.
    Champs récents des données, tous facultatifs (un bloc dont la donnée manque n'est pas affiché) :
    data/courbes.json, data/bis.json (rang par spécialisation au niveau 60 ; paramètre bis= du classement et de
    l'artisanat), meta.marche, et dans objets/<id>.json : conseil, heures, profil_heures, profondeur, paliers, fourchette. */
@@ -218,6 +220,8 @@
      Forever ne donnaient pas, relevé page par page (skillup/sources-complement.json de la chaîne) : la quête qui enseigne
      la recette, le formateur réservé à une spécialité, le coffre, le monstre, l'objet du décor. Une source connue des
      seuls commentaires de Wowhead le dit : elle reste à vérifier en jeu. */
+  /* Lot 5 (05/12/2026) : « à vérifier en jeu » devient une étiquette ambre, sur la ligne comme sur la fiche. */
+  const AVJ = '<span class="etq-v" title="Relevé hors du jeu (Wowhead, un addon), pas encore confirmé en jeu">à vérifier en jeu</span>';
   const CPL_T = { quete: "Quête", formateur: "Formateur", objet_monde: "Dans le monde", coffre: "Coffre", butin: "Butin" };
   const WHP = (page) => `https://www.wowhead.com/forever/${page}`;
   function lignesComplement(spell, AP) {
@@ -232,7 +236,7 @@
       if (nb(c.taux)) parts.push(`${esc(String(c.taux).replace(".", ","))}${NBSP}% des cas relevés par Wowhead`);
       if (c.condition) parts.push(esc(c.condition));
       const pl = Array.isArray(c.plan) ? c.plan : null, dejaDit = pl && AP.plans && AP.plans[pl[0]] && AP.plans[pl[0]].lien === "bop";
-      return { t: CPL_T[c.type] || "Source", hors, h: `${parts.join(", ")}.${pl && pl[2] && !dejaDit ? " L'objet obtenu est <b>lié quand ramassé</b>." : ""}${c.preuve === "commentaires" ? ` <span class="nd">D'après les commentaires de Wowhead, sans tableau qui le confirme${NBSP}: à vérifier en jeu.</span>` : ""}` };
+      return { t: CPL_T[c.type] || "Source", hors, h: `${parts.join(", ")}.${pl && pl[2] && !dejaDit ? " L'objet obtenu est <b>lié quand ramassé</b>." : ""}${c.preuve === "commentaires" ? ` ${AVJ} <span class="nd">D'après les commentaires de Wowhead, sans tableau qui le confirme.</span>` : ""}` };
     }).sort((x, y) => x.hors - y.hors);
   }
   /* Une recette sourcée à la main (data/etoiles.json, clé sourcees) n'est plus « source inconnue » : le verdict du relevé
@@ -251,7 +255,7 @@
     const cpl = lignesComplement(spell, AP);
     if (mode === "aucune_source" && cpl.length) out.push(...cpl);
     else if (mode === "aucune_source") { const ne = etoilesDe(spell);
-      out.push(ne && ne[1] === "non_relevee" ? { t: "Source non relevée", h: `nos relevés ne lui donnent ni formateur ni objet qui l'enseigne${niveau > 1 ? ` (${esc(m)} ${fmtN(niveau)} pour la fabriquer)` : ""} : la façon de l'apprendre reste à vérifier en jeu.` }
+      out.push(ne && ne[1] === "non_relevee" ? { t: "Source non relevée", h: `nos relevés ne lui donnent ni formateur ni objet qui l'enseigne${niveau > 1 ? ` (${esc(m)} ${fmtN(niveau)} pour la fabriquer)` : ""}. ${AVJ}` }
         : { t: "Connue d'office", h: `acquise en apprenant le métier${niveau > 1 ? ` (${esc(m)} ${fmtN(niveau)} pour la fabriquer)` : ""} : ni formateur à payer, ni objet à trouver.` }); }
     if (fc != null || fn != null) out.push({ t: "Formateur", h: `chez un formateur ${esc(deMetier(m))}${nb(fc) ? (fc > 0 ? `, <b>${esc(prixTexte(fc))}</b>` : ", gratuit") : ""}${nb(fn) && fn > 0 ? `, ${esc(m)} ${fmtN(fn)}` : ""}.` });
     if (mode === "formateur" && (so.formateurs || []).length) {
@@ -456,13 +460,13 @@
   /* Chaque texte sert deux fois : dans la bulle « ? » de l'écran concerné et dans la page #/methode. */
   const AIDES = {
     ventes: ["Ventes estimées", "Une vente est estimée quand une annonce disparaît entre deux photos horaires de l'hôtel des ventes, hors retraits probables et annonces expirées. L'API ne dit pas ce qui se passe entre deux photos : ce sont des estimations, pas un relevé des transactions."],
-    mediane: ["Prix médian vendu", "La moitié des unités vendues sont parties à ce prix ou moins. Dans une liste, c'est la médiane des ventes estimées de la période choisie ; sur une fiche, celle des 7 derniers jours."],
-    plancher: ["Plancher", "L'annonce la moins chère, en médiane sur les relevés du jour."],
+    mediane: ["Prix vendu", "La médiane vendue, dans les mots de la chaîne de collecte, de l'addon et des signaux. La moitié des unités vendues sont parties à ce prix ou moins. Dans une liste, c'est la médiane des ventes estimées de la période choisie ; sur une fiche, celle des 7 derniers jours."],
+    plancher: ["Le moins cher en vente", "Le plancher, dans les mots de la chaîne de collecte. L'annonce la moins chère, en médiane sur les relevés du jour."],
     courbe: ["Prix sur 7 jours", "La mini-courbe trace la médiane vendue de chaque jour. Le pourcentage compare la dernière valeur connue à la première valeur connue de cette même fenêtre : il se lit avec la courbe, quelle que soit la période choisie."],
     tendance: ["Tendance", "Médiane vendue du dernier jour comparée à la médiane vendue des 7 derniers jours."],
-    ecoulement: ["Écoulement", "Unités vendues pour 100 déposées sur la période. La barre claire est la part vendue, la barre sombre ce qui a été déposé. Au-dessus de 100 %, le stock se vide : la demande est plus forte que l'offre. Non calculé sous 20 unités déposées."],
+    ecoulement: ["Part vendue", "L'écoulement, dans les mots de la chaîne de collecte : unités vendues pour 100 déposées sur la période, soit « N % de ce qui est posté se vend ». La barre claire est la part vendue, la barre sombre ce qui a été déposé. Au-dessus de 100 %, le stock se vide : la demande est plus forte que l'offre. Non calculé sous 20 unités déposées."],
     stock: ["Heures de stock", "Ce qui est en vente en fin de journée, rapporté aux ventes par heure. Sous 3 heures, le stock part avant le soir : c'est le moment de poster."],
-    soutenu: ["Ventes soutenues", "Ne garde que les objets qui se vendent assez pour qu'une variation ait un sens : au moins 150 unités et 300 pièces d'or par jour sur 7 jours, munitions exclues. C'est le filtre des blocs de l'accueil."],
+    soutenu: ["Ventes soutenues", "Ne garde que les objets qui se vendent assez pour qu'une variation ait un sens : au moins 150 unités et 300 pièces d'or par jour sur 7 jours, munitions exclues. C'est le filtre de la page Marché (ce qui monte, baisse ou manque) et du bloc « Ça se tend » de l'accueil."],
     or: ["Or échangé", "Somme des ventes estimées d'une journée, de minuit à minuit, heure de Paris. Le grand chiffre est la journée en cours : elle n'est pas finie et grossit à chaque relevé, une fois par heure. Elle est comparée à la veille arrêtée à la même heure, et seulement si les deux journées ont le même nombre de relevés. Le rappel dessous donne la dernière journée complète, comparée à la journée complète qui la précède : les journées de collecte incomplète sont écartées de cette comparaison."],
     h24: ["Dernières 24 heures", "Or et unités des ventes estimées sur les 24 heures qui précèdent la dernière photo."],
     annonces: ["Annonces en vente", "Annonces et objets différents relevés à la dernière photo de l'hôtel des ventes."],
@@ -471,7 +475,9 @@
     monteJ: ["Ce qui monte, ce qui baisse", "Médiane vendue du dernier jour comparée à la médiane vendue des 7 derniers jours. Seuls les objets aux ventes soutenues sont classés : 150 unités et 300 pièces d'or par jour au moins, munitions exclues."],
     manque: ["Ce qui manque", "Les objets aux ventes soutenues qui ont le moins d'heures de stock, sous 6 heures. Un objet affiché à 0 h alors qu'il lui reste du stock en vente est ignoré : c'est un artefact de mesure, pas une pénurie."],
     mes: ["Mes objets", "Les objets que vous épinglez avec l'étoile, depuis une liste ou une fiche. Ils sont enregistrés dans ce navigateur seulement : rien n'est envoyé, et un autre appareil aura sa propre liste."],
-    metiers: ["Mes métiers", "Vos métiers préremplissent le filtre de métier d'Artisanat et de Farm. Le choix reste dans ce navigateur : rien n'est envoyé."],
+    metiers: ["Mes métiers", "Vos métiers règlent l'accueil (ce que vous ramassez, ce que vous savez fabriquer) et préremplissent le filtre de métier d'Artisanat et de Farm. Avec un niveau, l'accueil ne garde que les recettes et les filons à votre portée ; sans niveau, rien n'est filtré. Le choix reste dans ce navigateur : rien n'est envoyé."],
+    aVendre: ["À vendre", "Ce que vous ramassez avec vos métiers de récolte, dépeçage et pêche compris, classé par gain possible par jour, deux objets par métier ; sans métier de ramassage au profil, le meilleur de tout ce qui se ramasse. En grand, le prix conseillé par la chaîne de collecte, celui de la fiche de l'objet ; la pastille dit en combien de temps il part à ce prix, la ligne du dessous pour combien d'heures poster et à quelles heures les ventes sont les plus fortes. Sans conseil, le prix vendu des 7 jours."],
+    aFabriquer: ["À fabriquer", "La meilleure recette de chacun de vos métiers de fabrication, par gain possible par jour. Une recette n'est retenue que si elle vaut le coup : rentable au prix vendu des 7 jours, une fabrication laisse au moins 10 % de son coût, et un vendeur peut en tirer au moins 5 pièces d'or par jour. Avec un niveau au profil, les recettes au-dessus de ce niveau sont écartées, comme celles réservées à l'autre camp. En grand, ce que laisse une fabrication, commission déduite, votre remise chez les marchands comptée. « Marge fragile » : rentable au prix vendu des 7 jours, à perte au moins cher en vente du moment."],
     verdict: ["Se vend-il ?", "Avec un conseil de la chaîne de collecte, le verdict suit le délai de vente attendu au prix conseillé : « Oui, vite » jusqu'à 4 heures, « Oui, lentement » jusqu'à 24 heures, « Mal » au-delà, ou quand rien ne s'est vendu à ce prix ou plus cher en 7 jours. L'écoulement des 7 jours le borne : sous 40 % d'écoulement, au mieux « Oui, lentement » ; sous 15 %, « Mal ». Sans conseil, le verdict se rabat sur les 7 derniers jours : « Oui, vite » à partir de 24 ventes par jour avec 40 % d'écoulement, « Mal » sous 15 % d'écoulement, « Oui, lentement » entre les deux. Sous une vente par jour, toujours « Mal »."],
     conseil: ["Prix conseillé", "Prix, durée d'annonce et délai calculés par la chaîne de collecte d'après les annonces en vente et les ventes des 7 jours. Le délai compte les unités en vente à votre niveau de prix (à 2 % près, au même prix ou un peu moins cher), plus la vôtre, et les divise par le rythme des seules ventes des 7 jours faites à ce prix ou plus cher (« Ventes à ce prix ou plus »). Être le moins cher ne suffit donc pas : encore faut-il que des acheteurs paient ce prix. La règle appliquée est rappelée sous le prix. Quand les annonces sont plus chères que les ventes (premier quartile des annonces au-dessus de 1,1 fois la médiane vendue), le prix conseillé est ramené à 1,1 fois cette médiane : sur trois jours d'annonces mesurés, une annonce posée au premier quartile se vend une fois sur deux tant qu'il reste à ce niveau, et moins d'une fois sur cinq quand il dépasse 1,5 fois la médiane vendue."],
     pv: ["Prix, stock et volumes par jour", "Médiane vendue : prix médian des ventes estimées du jour. Plancher : l'annonce la moins chère, en médiane sur les relevés du jour. Au milieu, le stock en vente : la médiane des relevés du jour, et en pointillé ce qui restait au dernier relevé de la journée. Dessous, sur le même axe de temps, ce qui a été déposé et ce qui s'est vendu. Un stock qui fond pendant que les ventes tiennent annonce la hausse : voir la carte Tension du marché. Les jours grisés n'ont pas tous leurs relevés. Au clavier : flèches gauche et droite pour lire jour par jour, Échap pour quitter."],
@@ -518,6 +524,30 @@
   const REMISES = [0, 5, 10, 15, 20];
   const remiseLue = Number(boite.lire("hv-remise")[0]);
   let maRemise = REMISES.includes(remiseLue) ? remiseLue : 0;
+  /* Niveaux de métier du lecteur (hv-niveaux, 05/12/2026) : paires [métier, niveau de 1 à 300], pour ne proposer sur
+     l'accueil que ce qu'il sait fabriquer ou ramasser. Un métier sans niveau n'est pas filtré. */
+  const NIV_MAX = 300;
+  const mesNiveaux = new Map(boite.lire("hv-niveaux").filter((x) => Array.isArray(x) && Number.isFinite(Number(x[1])) && x[1] >= 1 && x[1] <= NIV_MAX).map((x) => [String(x[0]), Math.round(Number(x[1]))]));
+  const noterNiveaux = () => boite.ecrire("hv-niveaux", [...mesNiveaux]);
+  const niveauDe = (m) => mesNiveaux.has(String(m)) ? mesNiveaux.get(String(m)) : null;
+  const noterMetiers = () => boite.ecrire("hv-metiers", mesMetiers);
+  /* « Vaut le coup » : une recette rentable dont une fabrication laisse au moins 10 % de son coût, et dont un vendeur
+     peut tirer au moins 5 po par jour. Seuils d'exemple, validés comme tels le 05/12/2026, à ajuster à l'usage. */
+  const COUP = { marge: 0.10, gain: 50000 };
+  /* Métiers de ramassage : ceux dont data/farm.json porte des objets (récolte et pêche). */
+  /* Méthode et filtres repliés (05/12/2026) : le contenu passe avant la méthode. Un bloc replié garde son état tant
+     que le lecteur reste sur la page (un filtre redessine la vue) ; il se referme quand il en change. */
+  const plis = new Map();
+  const pli = (id, resume, corps, ouvert) => `<details class="pli" data-pli="${id}"${(plis.has(id) ? plis.get(id) : !!ouvert) ? " open" : ""}><summary>${resume}</summary><div class="pli-c">${corps}</div></details>`;
+  /* Un bloc « Comment apprendre » replié, son titre sert de poignée (fiche à deux niveaux, 05/12/2026). Un bloc qui n'a
+     pas la forme attendue reste tel quel. */
+  const plierAppr = (id, html, ouvert) => {
+    const m = html ? /^<section class="appr" aria-label="([^"]*)"><h2>([\s\S]*?)<\/h2>([\s\S]*)<\/section>$/.exec(html) : null;
+    return m ? `<details class="appr pli-a" data-pli="${id}"${(plis.has(id) ? plis.get(id) : !!ouvert) ? " open" : ""} aria-label="${m[1]}"><summary><h2>${m[2]}</h2></summary>${m[3]}</details>` : (html || "");
+  };
+  /* Un graphique dessiné dans un bloc replié n'a pas de largeur : il se redessine quand son bloc s'ouvre. */
+  document.addEventListener("toggle", (e) => { const d = e.target; if (!d || !d.dataset || !d.dataset.pli) return; plis.set(d.dataset.pli, d.open); if (d.open && d.querySelector(".graphique")) D.graphiques.forEach((f) => f()); }, true);
+  const RAMASSE = ["186", "182", "393", "356"], RAMASSE_LE ={ 186: "le minage", 182: "l'herboristerie", 393: "le dépeçage", 356: "la pêche" };
   function basculerEpingle(id) {
     epingles = epingles.includes(id) ? epingles.filter((i) => i !== id) : [...epingles, id];
     boite.ecrire("hv-epingles", epingles);
@@ -640,6 +670,15 @@
   /* Fenêtre des mini-courbes et de leur variation : les sept derniers jours du fichier (qui en porte quatorze). Sur un serveur
      jeune, quatorze jours remontent aux prix du lancement et donnent des variations de +1 000 % sans intérêt. */
   const FEN_COURBE = 7;
+  /* Lot 5 (05/12/2026) : data/courbes.json (590 Ko) ne se charge plus au démarrage. Seules les vues qui dessinent une
+     mini-courbe ou trient par variation l'attendent : le routeur le charge avant de les afficher, une fois par visite. */
+  const VUES_COURBES = ["marche", "classement", "recherche", "mes-objets"];
+  async function avecCourbes() {
+    if (D.courbesLues) return;
+    const c = await chargerFacultatif("data/courbes.json");
+    D.courbes = c && Array.isArray(c.jours) && c.jours.length >= 2 && c.lignes && typeof c.lignes === "object" ? c : null;
+    D.courbesLues = true;
+  }
   const nCourbe = () => Math.min(FEN_COURBE, D.courbes.jours.length);
   const courbe = (id) => { const l = D.courbes && D.courbes.lignes[id]; return Array.isArray(l) ? l.slice(-FEN_COURBE) : null; };
   const libCourbe = () => `${nCourbe()}${NBSP}j`;
@@ -865,14 +904,14 @@
     const o = x.o;
     return `<tr data-lien="#/objet/${o.id}"${x.infos ? ` title="${esc(x.infos)}"` : ""}>
       <td class="c-objet"><div class="obj">${boutonEpingle(o)}${blocNom(o, sousNom(o) + etqBis(o.id, x.bis))}</div></td>
-      <td class="c-tete num">${pieces(x.med)}${nb(x.pl) ? `<span class="sec">plancher ${pieces(x.pl)}</span>` : ""}</td>
+      <td class="c-tete num">${pieces(x.med)}${nb(x.pl) ? `<span class="sec">moins cher en vente ${pieces(x.pl)}</span>` : ""}</td>
       <td class="c-a${extra ? " avec-extra" : ""}">${celluleTendance(o)}${extra ? `<div class="extra"><span>${esc(extra[0])}</span> ${extra[1]}</div>` : ""}</td>
       <td class="c-b num"><b>${fmtQ(x.vj)}</b><span class="u">${NBSP}/j</span>${nb(x.valj) ? `<span class="sec">${montant(x.valj)} par jour</span>` : ""}</td>
       <td class="c-c">${jauge(x.taux)}${secEcoul || (nb(x.depj) ? `<span class="sec">${fmtQ(x.depj)} déposés par jour</span>` : "")}</td></tr>`;
   }
-  const COLS_OBJETS = () => [{ t: "Objet", tri: "nom" }, { t: "Prix médian vendu", num: true, tri: "med", aide: "mediane" },
+  const COLS_OBJETS = () => [{ t: "Objet", tri: "nom" }, { t: "Prix vendu", num: true, tri: "med", aide: "mediane" },
     D.courbes ? { t: `Prix sur ${nCourbe()} jours`, tri: "hausse", aide: "courbe" } : { t: "Tendance", tri: "hausse", aide: "tendance" },
-    { t: "Vendus par jour", num: true, tri: "vendus", aide: "ventes" }, { t: "Écoulement", tri: "taux", aide: "ecoulement" }];
+    { t: "Vendus par jour", num: true, tri: "vendus", aide: "ventes" }, { t: "Part vendue", tri: "taux", aide: "ecoulement" }];
   const ligneRien = (texte) => `<tr><td colspan="5" class="rien">${esc(texte)}</td></tr>`;
   const deIndex = (o) => ({ o, med: o.mv7, pl: o.pl, vj: o.vj, valj: o.valj, taux: o.taux, depj: o.dep,
     infos: `${classeTexte(o) || "classe inconnue"} · vu du ${dateFr(o.premier, true)} au ${dateFr(o.dernier, true)}` });
@@ -888,15 +927,136 @@
   const rangStock = (o) => rang(o, { vis: `${fmtQ(o.vj)} par jour`, prix: o.mv7, val: `<span class="stock" title="${fmtN(o.st)} en vente au dernier relevé">${fmtN(o.hs, 1)}${NBSP}h</span>` });
   /* Tension du marché (02/12/2026) : score de la dernière journée complète, « forte » quand la règle forte tient. */
   const tensionTxt = (o) => nb(o.tn) ? `${o.tn}/4${o.tdeja ? ", déjà en hausse" : o.tforte ? ", forte" : ""}` : VIDE;
-  const rangTension = (o) => rang(o, { vis: `${fmtQ(o.vj)} par jour`, prix: o.mv1, val: `<span class="tn-pill${o.tforte ? " fort" : ""}" title="Tension de la dernière journée complète">${tensionTxt(o)}</span>` });
-  function blocMes() {
-    const xs = epingles.map((i) => D.parId.get(i)).filter(Boolean);
-    return xs.length ? xs.slice(0, 8).map((o) => rangVar(o, true)).join("") + (xs.length > 8 ? `<p class="vide"><a href="#/mes-objets">Les ${xs.length} objets épinglés</a></p>` : "")
-      : '<p class="vide">Aucun objet épinglé. Touchez l\'étoile d\'un objet, dans une liste ou sur sa fiche, pour le retrouver ici.</p>';
+  /* Accueil « Maintenant » (05/12/2026, refonte validée par Emmanuel : simplifier l'accès aux informations). Ce que le
+     lecteur peut faire tout de suite d'après son profil (métiers, niveaux, camp, remise) : ses objets épinglés et ce
+     qu'il ramasse, avec le prix auquel poster ; ce qu'il sait fabriquer et qui vaut le coup ; ce qui se tend. L'or
+     échangé et ce qui monte, baisse ou manque sont sur la page Marché. Aucune donnée nouvelle : l'index, data/farm.json,
+     data/artisanat.json, et la fiche de chaque objet montré pour son prix conseillé (une quinzaine au plus). */
+  const lMn = (lien, nomHtml, detail, grand, sous) => `<div class="mn-l" data-lien="${lien}"><div class="mn-n">${nomHtml}<span class="mn-d">${detail}</span></div><div class="mn-v"><span class="mn-g">${grand}</span>${sous || ""}</div></div>`;
+  const nomMn = (o) => `<a class="nom ${qcl(o.qual)}" href="#/objet/${o.id}">${esc(o.nom)}</a>`;
+  /* La ligne du bloc « Ça se tend » : en grand le moins cher en vente, dessous le dernier prix vendu. */
+  const rangTension = (o) => lMn(`#/objet/${o.id}`, nomMn(o), `vendu ${pieces(o.mv1 ?? o.mv7)} · ${fmtQ(o.vj)} par jour`, pieces(o.pl),
+    `<span class="tn-pill${o.tforte ? " fort" : ""}" title="Tension de la dernière journée complète : ${o.tn} conditions sur 4${o.tforte ? ", signal fort" : ""}">${o.tn} sur 4${o.tforte ? ", fort" : ""}</span>`);
+  /* Une ligne « à poster » : en grand le prix conseillé de la fiche, la pastille dit en combien de temps il part. Le
+     prix vendu des 7 jours tient la place tant que la fiche n'est pas lue, et la garde si elle n'a pas de conseil. */
+  const ligneAPoster = (o) => lMn(`#/objet/${o.id}`, nomMn(o), `<span data-mnd="${o.id}">${fmtQ(o.vj)} vendus par jour</span>`, `<span data-mng="${o.id}">${pieces(o.mv7)}</span>`, `<span data-mnp="${o.id}"></span>`);
+  function conseilMn(o, doc) {
+    const c = doc && doc.conseil && nb(doc.conseil.prix) ? doc.conseil : null, v = verdictDe(o, c), d = c ? delaiTxt(c.delai_h) : null;
+    const h = doc && Array.isArray(doc.heures) ? doc.heures.filter(nb).slice(0, 3) : [];
+    const sous = v === 2 ? '<span class="mn-pil mal">se vend mal</span>' : `<span class="mn-pil ${v === 0 ? "vite" : "lent"}">${d ? "part en " + d : v === 0 ? "se vend vite" : "se vend lentement"}</span>`;
+    const detail = [c && nb(c.duree_h) ? `poster ${fmtN(c.duree_h)}${NBSP}h` : "prix vendu sur 7 jours", h.length ? `pics à ${h.map((x) => x + NBSP + "h").join(", ")}` : ""].filter(Boolean).join(" · ");
+    return { prix: c ? c.prix : o.mv7, detail, sous };
   }
-  function vueAccueil() {
+  async function poserConseils(ids, vivant) {
+    await Promise.all([...new Set(ids)].map(async (id) => {
+      const o = D.parId.get(id), doc = await chargerFacultatif(`data/objets/${id}.json`);
+      if (!o || !vivant()) return;
+      const x = conseilMn(o, doc);
+      $$(`[data-mng="${id}"]`).forEach((el) => { el.innerHTML = pieces(x.prix); });
+      $$(`[data-mnd="${id}"]`).forEach((el) => { el.innerHTML = x.detail; });
+      $$(`[data-mnp="${id}"]`).forEach((el) => { el.outerHTML = x.sous; });
+    }));
+  }
+  const ligneRecetteMn = (x) => lMn(`#/recette/${x.spell}`, `<a class="nom ${qcl((D.parId.get(x.pid) || {}).qual)}" href="#/recette/${x.spell}">${esc(x.nom)}</a>`,
+    `${esc(metierFr(x.metier))}${x.niv ? NBSP + fmtN(x.niv) : ""}${x.et ? " " + etoilesHtml(x.et) : ""} · ${fmtQ(x.vj)} vendus par jour${x.fragile ? ' <span class="etq-f" title="Rentable au prix vendu des 7 jours, à perte au moins cher en vente du moment">marge fragile</span>' : ""}`,
+    `<span class="mn-plus">+${pieces(x.marge)}</span>`, '<span class="mn-e">par fabrication</span>');
+  /* Les recettes de l'accueil : rentables, à portée du camp et du niveau du lecteur, et qui valent le coup. */
+  function recettesMn(art) {
+    return tab(art.colonnes, art.lignes).filter((r) => r.etat === "rentable" && nb(r.marge) && r.cout > 0 && r.marge / r.cout >= COUP.marge && (r.gain_j || 0) >= COUP.gain
+      && !horsCamp(r.camp) && !horsCamp(campObjet(r.produit)) && (niveauDe(r.metier) == null || !nb(r.niveau) || r.niveau <= niveauDe(r.metier)))
+      .map((r) => { const note = etoilesDe(r.spell); return { spell: r.spell, metier: String(r.metier), nom: r.produit_nom || r.nom_en || "recette " + r.spell, pid: r.produit, niv: r.niveau, marge: r.marge, vj: r.vendus_j || 0, gain: r.gain_j || 0, fragile: !!r.fragile, et: note ? note[0] : 0 }; })
+      .sort((a, b) => b.gain - a.gain);
+  }
+  const carteMn = (id, t, cleAide, lien, lienTxt, sous, corps) => `<section class="carte mn" aria-labelledby="t-${id}"><div class="carte-tete"><h2 id="t-${id}">${t}</h2>${cleAide ? aide(cleAide) : ""}${lien ? `<a class="lien" href="${lien}">${lienTxt}</a>` : ""}</div><p class="carte-sous" id="s-${id}">${sous}</p><div id="a-${id}">${corps}</div></section>`;
+  const listeFr = (xs) => xs.length > 1 ? xs.slice(0, -1).join(", ") + " et " + xs[xs.length - 1] : xs.join("");
+  async function vueAccueil(vivant) {
     const vue = $("#vue"), m = D.meta;
     titre("");
+    const metiersConnus = D.meta.metiers || {}, mes = mesMetiers.filter((k) => metiersConnus[k]);
+    const mesRam = mes.filter((k) => RAMASSE.includes(k)), mesFab = mes.filter((k) => !RAMASSE.includes(k));
+    const profil = mes.length ? `<div class="mn-profil">${mes.map((k) => `<span class="mn-m">${esc(metierFr(k))}${niveauDe(k) != null ? `<small>${fmtN(niveauDe(k))}</small>` : ""}</span>`).join("")}<a class="lien" href="#/profil">Régler mon profil</a></div>`
+      : `<div class="mn-profil vide-p"><span>Indiquez vos métiers et leur niveau : l'accueil ne montrera que ce qui vous concerne.</span><a class="bouton" href="#/profil">Régler mon profil</a></div>`;
+    const pins = epingles.map((i) => D.parId.get(i)).filter(Boolean);
+    const carteMes = pins.length ? carteMn("mes", "Mes objets", "mes", "#/mes-objets", pins.length > 8 ? `Les ${fmtN(pins.length)} objets` : "Tout voir", "En grand, le prix auquel poster maintenant", pins.slice(0, 8).map(ligneAPoster).join(""))
+      : carteMn("mes", "Mes objets", "mes", "", "", "Aucun objet suivi pour l'instant", '<p class="vide">Touchez l\'étoile d\'un objet, dans une liste ou sur sa fiche : il s\'affichera ici avec le prix auquel le poster.</p>');
+    const tension = D.index.filter((o) => soutenu(o) && nb(o.tn) && o.tn >= 3 && !o.tdeja).sort((a, b) => (b.tforte - a.tforte) || (b.tn - a.tn) || (b.valj - a.valj));
+    const complets = (m.journees || []).filter((j) => j.complet), der = complets[complets.length - 1], prec = complets[complets.length - 2];
+    const ligneMarche = der ? `<p class="mn-marche">Le marché, ${esc(dateFr(der.jour, true))} : <b>${montant(der.valeur)}</b> échangés${prec && prec.valeur ? ` ${variation(der.valeur / prec.valeur - 1)} sur la journée complète précédente` : ""}. <a href="#/marche">Voir le marché</a></p>` : `<p class="mn-marche"><a href="#/marche">Voir le marché</a></p>`;
+    const attente = '<p class="vide">Chargement…</p>';
+    vue.innerHTML = `
+      <div class="titre-page"><h1>Que faire maintenant</h1><p class="sous">Hôtel des ventes de la Horde, ${esc(dateFr(m.dernier_jour))}</p></div>
+      ${profil}
+      <div class="blocs mn-blocs">
+        ${pins.length ? carteMes : ""}
+        ${carteMn("vendre", "À vendre", "aVendre", "#/farm", "Tout ce qui se ramasse", mesRam.length ? `Ce que rapporte${mesRam.length > 1 ? "nt" : ""} ${esc(listeFr(mesRam.map((k) => RAMASSE_LE[k] || metierFr(k))))} : en grand, le prix auquel poster` : "Ce qui rapporte le plus à récolter, à dépecer ou à pêcher : en grand, le prix auquel poster", attente)}
+        ${carteMn("fabriquer", "À fabriquer", "aFabriquer", "#/artisanat", "Toutes les recettes", "En grand, ce que laisse une fabrication", attente)}
+        ${carteMn("tension", "Ça se tend", "tension", "#/tension", tension.length > 3 ? `Les ${fmtN(tension.length)} objets` : "Tout voir", `Hausse probable demain : si vous en avez, attendez ; s'il vous en faut, achetez maintenant. En grand, le moins cher en vente`, tension.slice(0, 3).map(rangTension).join("") || '<p class="vide">Rien ne se tend aujourd\'hui parmi les objets aux ventes soutenues.</p>')}
+        ${pins.length ? "" : carteMes}
+      </div>
+      ${ligneMarche}`;
+    majEpingles();
+    const aPoser = pins.slice(0, 8).map((o) => o.id);
+    const [farm, artBrut] = await Promise.all([chargerFacultatif("data/farm.json"), chargerFacultatif("data/artisanat.json")]);
+    if (!vivant()) return;
+    /* À vendre : ce que le lecteur ramasse, à son niveau, deux objets par métier ; sans métier de ramassage au profil, le
+       meilleur de tout ce qui se ramasse. */
+    const elV = $("#a-vendre");
+    if (elV) {
+      const F = farm && Array.isArray(farm.lignes) ? tab(farm.colonnes, farm.lignes).map((r) => ({ o: D.parId.get(r.id), metier: r.metier != null ? String(r.metier) : "", noeud: r.niveau_noeud, gain: r.gain_j || 0 })).filter((x) => x.o).sort((a, b) => b.gain - a.gain) : [];
+      const aNiveau = (x) => niveauDe(x.metier) == null || !nb(x.noeud) || x.noeud <= niveauDe(x.metier);
+      const choisis = mesRam.length ? mesRam.flatMap((k) => F.filter((x) => x.metier === k && aNiveau(x)).slice(0, mesRam.length > 1 ? 2 : 4)).sort((a, b) => b.gain - a.gain).slice(0, 6) : F.filter((x) => x.metier).slice(0, 4);
+      elV.innerHTML = choisis.map((x) => ligneAPoster(x.o)).join("") || `<p class="vide">${farm ? "Rien de ce que vous ramassez ne se vend assez en ce moment." : "La liste de ce qui se ramasse n'est pas disponible."}</p>`;
+      aPoser.push(...choisis.map((x) => x.o.id));
+    }
+    /* À fabriquer : la meilleure recette de chaque métier du lecteur ; sans métier de fabrication au profil, de chaque métier. */
+    const elF = $("#a-fabriquer"), art = avecRemise(artBrut);
+    if (elF) {
+      const R = art && Array.isArray(art.lignes) ? recettesMn(art) : [], vus = new Set(), meilleures = [];
+      for (const x of R) { if ((mesFab.length && !mesFab.includes(x.metier)) || vus.has(x.metier)) continue; vus.add(x.metier); meilleures.push(x); }
+      const sansNiveau = mesFab.length > 0 && mesFab.every((k) => niveauDe(k) == null);
+      const sousF = $("#s-fabriquer");
+      if (sousF) sousF.textContent = (mesFab.length ? "La meilleure recette de chacun de vos métiers" + (sansNiveau ? ", tous niveaux" : ", à votre niveau") : "La meilleure recette de chaque métier") + " : en grand, ce que laisse une fabrication";
+      elF.innerHTML = (meilleures.slice(0, 4).map(ligneRecetteMn).join("") || `<p class="vide">${art ? "Rien ne vaut le coup à votre niveau aujourd'hui." : "La liste des recettes n'est pas disponible."}</p>`)
+        + (sansNiveau ? '<p class="vide">Indiquez vos niveaux de métier pour ne voir que ce que vous savez fabriquer. <a href="#/profil">Régler mon profil</a></p>' : "");
+    }
+    await poserConseils(aPoser, vivant);
+  }
+
+  // ------------------------------------------------------------------ profil
+  /* Le profil du lecteur (05/12/2026) : ses métiers et leur niveau, son camp, sa remise chez les marchands, au même
+     endroit. Tout reste dans le navigateur (hv-metiers, hv-niveaux, hv-camp, hv-remise). Saisir un niveau retient le métier. */
+  function vueProfil() {
+    titre("Mon profil");
+    const tous = Object.entries(D.meta.metiers || {}).map(([k, v]) => [k, v.fr]).sort((a, b) => (RAMASSE.includes(a[0]) - RAMASSE.includes(b[0])) || a[1].localeCompare(b[1], "fr"));
+    const autreCamp = monCamp === "horde" ? "alliance" : monCamp === "alliance" ? "horde" : null;
+    $("#vue").innerHTML = `<div class="titre-page"><h1>Mon profil</h1><p class="sous">Il reste dans ce navigateur : rien n'est envoyé. Il règle l'accueil, « Ce que je ramasse » et les recettes.</p></div>
+      <section class="carte" aria-labelledby="t-pf-m"><div class="carte-tete"><h2 id="t-pf-m">Mes métiers et leur niveau</h2>${aide("metiers")}</div>
+        <p class="carte-sous">Touchez un métier pour le retenir. Le niveau, de 1 à ${NIV_MAX}, est facultatif : sans lui, rien n'est filtré.</p>
+        <div class="pf-m">${tous.map(([k, v]) => `<div class="pf-l"><button type="button" class="puce" data-metier="${esc(k)}" aria-pressed="${mesMetiers.includes(k)}">${esc(v)}</button><span class="pf-t">${RAMASSE.includes(k) ? "ramassage" : "fabrication"}</span><label class="champ"><span>Niveau</span><input type="number" inputmode="numeric" min="1" max="${NIV_MAX}" step="1" data-niv="${esc(k)}" value="${niveauDe(k) ?? ""}" placeholder="${VIDE}" aria-label="Niveau en ${esc(v)}"></label></div>`).join("")}</div></section>
+      <section class="carte" aria-labelledby="t-pf-c"><div class="carte-tete"><h2 id="t-pf-c">Mon camp</h2>${aide("camp")}</div>
+        <p class="carte-sous">Les recettes et les objets réservés à l'autre camp sont grisés</p>
+        <div class="puces" role="group" aria-label="Mon camp">${[["horde", "Horde"], ["alliance", "Alliance"], ["tous", "les deux"]].map(([k, v]) => `<button type="button" class="puce" data-camp="${k}" aria-pressed="${k === monCamp}">${v}</button>`).join("")}
+          ${autreCamp ? `<button type="button" class="puce" id="pf-masque" aria-pressed="${masquerAutreCamp}">masquer les plans ${CAMPS[autreCamp]} dans l'Artisanat</button>` : ""}</div></section>
+      <section class="carte" aria-labelledby="t-pf-r"><div class="carte-tete"><h2 id="t-pf-r">Ma remise chez les marchands</h2>${aide("remise")}</div>
+        <p class="carte-sous">Selon votre réputation : elle baisse le coût des composants achetés au marchand</p>
+        <div class="puces" role="group" aria-label="Ma remise chez les marchands">${REMISES.map((k) => `<button type="button" class="puce" data-remise="${k}" aria-pressed="${k === maRemise}">${k}${NBSP}%</button>`).join("")}</div></section>
+      <p class="mn-marche"><a href="#/accueil">Retour à l'accueil</a> · <a href="#/mes-objets">Mes objets${epingles.length ? " (" + fmtN(epingles.length) + ")" : ""}</a></p>`;
+    $("#vue").querySelectorAll("[data-niv]").forEach((el) => el.addEventListener("change", () => {
+      const k = el.dataset.niv, n = Math.round(Number(el.value));
+      if (el.value !== "" && Number.isFinite(n) && n >= 1) {
+        const v = Math.min(NIV_MAX, n); mesNiveaux.set(k, v); el.value = v;
+        if (!mesMetiers.includes(k)) { mesMetiers = [...mesMetiers, k]; noterMetiers(); const b = $("#vue").querySelector(`.puce[data-metier="${k}"]`); if (b) b.setAttribute("aria-pressed", "true"); }
+      } else { mesNiveaux.delete(k); el.value = ""; }
+      noterNiveaux();
+    }));
+    $("#vue").querySelectorAll("[data-camp]").forEach((b) => b.addEventListener("click", () => { monCamp = b.dataset.camp; noterCamp(); router(); }));
+    if ($("#pf-masque")) $("#pf-masque").addEventListener("click", () => { masquerAutreCamp = !masquerAutreCamp; noterCamp(); router(); });
+  }
+
+  // ------------------------------------------------------------------ marché
+  /* Les tuiles et les blocs du marché du jour (l'accueil du site jusqu'au 05/12/2026), montrés en tête de la page Marché. */
+  function marcheDuJour() {
+    const m = D.meta;
     const complets = (m.journees || []).filter((j) => j.complet), der = complets[complets.length - 1], prec = complets[complets.length - 2];
     const tuiles = [];
     const mar = m.marche || {};
@@ -905,8 +1065,8 @@
     const cours = (m.journees || []).find((j) => j.en_cours) || null, ors = complets.slice(-14).map((j) => j.valeur);
     const veilleDe = (jour) => { const d = new Date(jour + "T12:00:00"); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
     const hier = !!(cours && der && der.jour === veilleDe(cours.jour));
-    const figure = ors.length > 1 ? `<figure><a href="#/marche" aria-label="Voir l'or échangé par jour sur 30 jours">${mini(ors, { w: 190, h: 58, couleur: "var(--accent)", label: `Or échangé par jour sur ${ors.length} journées complètes` })}</a><figcaption>${ors.length} jours<span class="pp"> complets</span></figcaption></figure>` : "";
-    const lienOr = `<a class="lien-bloc" href="#/marche">Voir l'or échangé par jour sur 30 jours</a>`;
+    const figure = ors.length > 1 ? `<figure>${mini(ors, { w: 190, h: 58, couleur: "var(--accent)", label: `Or échangé par jour sur ${ors.length} journées complètes` })}<figcaption>${ors.length} jours<span class="pp"> complets</span></figcaption></figure>` : "";
+    const lienOr = "";
     const notesAno = [cours && noteAno(cours.jour, "Aujourd'hui"), der && noteAno(der.jour, hier ? "Hier" : dateFr(der.jour, true))].filter(Boolean).join("");
     if (cours) {
       const ec = mar.en_cours, comparable = ec && ec.jour === cours.jour && ec.veille_valeur > 0 && ec.releves > 0 && ec.veille_releves === ec.releves;
@@ -931,38 +1091,32 @@
     const monte = cand.filter((x) => x.v >= 0.005).sort((a, b) => b.v - a.v).slice(0, 5).map((x) => x.o);
     const baisse = cand.filter((x) => x.v <= -0.005).sort((a, b) => a.v - b.v).slice(0, 5).map((x) => x.o);
     const manque = D.index.filter((o) => soutenu(o) && hsUtile(o) != null && o.hs < SEUIL.manque_h).sort((a, b) => a.hs - b.hs).slice(0, 5);
-    const tension = D.index.filter((o) => soutenu(o) && nb(o.tn) && o.tn >= 3 && !o.tdeja).sort((a, b) => (b.tforte - a.tforte) || (b.tn - a.tn) || (b.valj - a.valj)).slice(0, 5);
     const sousVar = D.courbes ? `Prix médian vendu, variation sur ${nCourbe()} j` : "Prix du dernier jour contre la médiane des 7 jours";
     const bloc = (id, t, cleAide, lien, sous, corps) => `<section class="carte" aria-labelledby="t-${id}"><div class="carte-tete"><h2 id="t-${id}">${t}</h2>${aide(cleAide)}${lien ? `<a class="lien" href="${lien}">Tout voir</a>` : ""}</div><p class="carte-sous">${sous}</p><div id="a-${id}">${corps}</div></section>`;
-    vue.innerHTML = `
-      <div class="titre-page"><h1>Le marché aujourd'hui</h1><p class="sous">Hôtel des ventes de la Horde, ${esc(dateFr(m.dernier_jour))}</p></div>
+    return `
       <div class="cles" data-n="${tuiles.length}">${tuiles.join("")}</div>
-      <div class="blocs">
+      <div class="blocs md-blocs">
         ${bloc("monte", "Ce qui monte", D.courbes ? "monte" : "monteJ", "#/classement?tri=hausse&soutenu=1", sousVar, monte.map((o) => rangVar(o)).join("") || '<p class="vide">Aucune hausse parmi les objets aux ventes soutenues.</p>')}
         ${bloc("baisse", "Ce qui baisse", D.courbes ? "monte" : "monteJ", "#/classement?tri=baisse&soutenu=1", sousVar, baisse.map((o) => rangVar(o)).join("") || '<p class="vide">Aucune baisse parmi les objets aux ventes soutenues.</p>')}
         ${bloc("manque", "Ce qui manque", "manque", "#/classement?tri=stock&soutenu=1", "Peu d'heures de stock pour une demande forte", manque.map(rangStock).join("") || '<p class="vide">Rien ne manque : les objets aux ventes soutenues ont tous plus de 6 heures de stock.</p>')}
-        ${bloc("tension", "Ce qui se tend", "tension", "#/tension", `Stock qui fond, écoulement qui tient, plancher qui décolle${m.tension_jour ? `, le ${esc(dateFr(m.tension_jour, true))}` : ""}`, tension.map(rangTension).join("") || '<p class="vide">Rien ne se tend : aucun objet aux ventes soutenues n\'a trois conditions sur quatre.</p>')}
-        ${bloc("mes", "Mes objets", "mes", epingles.length ? "#/mes-objets" : "", "Épinglés dans ce navigateur", blocMes())}
       </div>`;
-    D.rafraichir = () => { const el = $("#a-mes"); if (el) el.innerHTML = blocMes(); };
   }
 
   // ------------------------------------------------------------------ or par jour
-  /* L'or échangé jour par jour sur trente jours (meta.journees) : le graphique derrière la tuile de l'accueil. La journée en
-     cours et les journées de collecte incomplète sont montrées sous une bande grise et écartées des moyennes ; l'or par heure
-     couverte permet de les comparer quand même aux autres. Deux mesures, deux graphiques : jamais deux échelles sur un axe. */
+  /* La page Marché : le marché du jour (tuiles, ce qui monte, baisse ou manque), puis l'or échangé jour par jour sur
+     trente jours (meta.journees). La journée en cours et les journées de collecte incomplète sont montrées sous une bande
+     grise et écartées des moyennes ; l'or par heure couverte permet de les comparer quand même aux autres. Deux mesures,
+     deux graphiques : jamais deux échelles sur un axe. */
   function vueMarche() {
     const vue = $("#vue"), js = (D.meta.journees || []).slice(-30), n = js.length;
-    titre("Or échangé par jour");
-    if (!n) { vue.innerHTML = `<a class="retour" href="#/accueil">← Le marché aujourd'hui</a><div class="titre-page"><h1>Or échangé par jour</h1></div><p class="rien">Aucune journée relevée.</p>`; return; }
-    const complets = js.filter((j) => j.complet), der = complets[complets.length - 1], prec = complets[complets.length - 2], cours = js.find((j) => j.en_cours) || null;
+    titre("Le marché");
+    const tete = `<div class="titre-page"><h1>Le marché aujourd'hui</h1><p class="sous">Hôtel des ventes de la Horde, ${esc(dateFr(D.meta.dernier_jour))}</p></div>`;
+    if (!n) { vue.innerHTML = `${tete}<p class="rien">Aucune journée relevée.</p>`; return; }
+    const complets = js.filter((j) => j.complet), cours = js.find((j) => j.en_cours) || null;
     const sept = complets.slice(-7), moy7 = sept.length ? Math.round(sept.reduce((a, j) => a + j.valeur, 0) / sept.length) : null;
     const parHeure = (j) => j.heures > 0 ? Math.round(j.valeur / j.heures) : null, OR = "var(--accent)";
     const meilleur = complets.length ? complets.reduce((a, j) => j.valeur > a.valeur ? j : a) : null;
-    const tuiles = [];
-    if (der) tuiles.push(`<div class="cle-t"><div class="l">Dernière journée complète ${aide("or")}</div><div class="v">${montant(der.valeur)}</div><div class="d">${prec && prec.valeur ? variation(der.valeur / prec.valeur - 1) : ""}<span>${esc(dateFr(der.jour))}</span></div>${prec && prec.valeur ? `<div class="d"><span>contre ${esc(dateFr(prec.jour))}, la journée complète précédente</span>${noteEcartees(js, prec, der)}</div>` : ""}</div>`);
-    if (cours) tuiles.push(`<div class="cle-t"><div class="l">Aujourd'hui, en cours</div><div class="v">${montant(cours.valeur)}</div><div class="d"><span>${heuresTxt(cours.heures)} relevées sur 24${parHeure(cours) != null && der && parHeure(der) ? `, ${montant(parHeure(cours))} par heure contre ${montant(parHeure(der))}` : ""}</span></div></div>`);
-    if (moy7 != null) tuiles.push(`<div class="cle-t"><div class="l">Moyenne par jour</div><div class="v">${montant(moy7)}</div><div class="d"><span>sur les ${sept.length} dernières journées complètes</span></div></div>`);
+    const parH = cours && parHeure(cours) != null && complets.length && parHeure(complets[complets.length - 1]) ? `Aujourd'hui, ${montant(parHeure(cours))} par heure relevée contre ${montant(parHeure(complets[complets.length - 1]))} la dernière journée complète. ` : "";
     const incomplet = js.some((j) => !j.complet);
     const legende = incomplet ? '<div class="legende"><span><span class="cle rect" style="background:var(--bg-3)"></span>collecte incomplète ou en cours</span></div>' : "";
     const etat = (j) => j.en_cours ? "en cours" : j.complet ? "complète" : "incomplète";
@@ -973,11 +1127,10 @@
     const rep = js.filter((j) => anoJour(j.jour)).reverse();
     const reperes = rep.length ? `<p class="ano-jours"><b>Journées repérées</b>${aide("anomalies")} ${rep.map((j) => { const a = anoJour(j.jour); return `<span class="ano-j"><a href="#/anomalies?jour=${j.jour}${a[1] ? "" : "&vue=comptees"}">${esc(dateFr(j.jour, true))}</a> ${anoPill(a)} <span>${esc(anoTexte(a))}${a[0] >= 2 ? `, sans quoi la journée aurait affiché ${esc(prixCourt(j.valeur + a[2]))}` : ""}</span></span>`; }).join("")}</p>` : "";
     vue.innerHTML = `
-      <a class="retour" href="#/accueil">← Le marché aujourd'hui</a>
-      <div class="titre-page"><h1>Or échangé par jour</h1><p class="sous">Hôtel des ventes de la Horde, ${n} jour${n > 1 ? "s" : ""} relevé${n > 1 ? "s" : ""}, du ${esc(dateFr(js[0].jour, true))} au ${esc(dateFr(js[n - 1].jour, true))}</p></div>
-      <div class="cles" data-n="${tuiles.length}">${tuiles.join("")}</div>
-      <section class="carte" aria-labelledby="t-or"><div class="carte-tete"><h2 id="t-or">Or échangé par jour</h2>${aide("or")}</div>
-        <p class="carte-sous">En pièces d'or, somme des ventes estimées de chaque journée${meilleur ? `. Plus forte journée complète : ${esc(dateFr(meilleur.jour))}` : ""}.</p>
+      ${tete}
+      ${marcheDuJour()}
+      <section class="carte md-or" aria-labelledby="t-or"><div class="carte-tete"><h2 id="t-or">Or échangé par jour</h2>${aide("or")}</div>
+        <p class="carte-sous">En pièces d'or, somme des ventes estimées de chaque journée, du ${esc(dateFr(js[0].jour, true))} au ${esc(dateFr(js[n - 1].jour, true))} (${n} jour${n > 1 ? "s" : ""} relevé${n > 1 ? "s" : ""}). ${parH}${moy7 != null ? `Moyenne des ${sept.length} dernières journées complètes : ${montant(moy7)} par jour` : ""}${meilleur ? `. Plus forte journée complète : ${esc(dateFr(meilleur.jour))}` : ""}.</p>
         ${legende}<div class="graphique" id="g-or"></div>${reperes}
         <details class="tableau-vue"><summary>Les mêmes données en tableau</summary><div class="tv-cadre"><table class="tv"><thead><tr><th scope="col">Jour</th><th scope="col">Or échangé</th><th scope="col">Unités vendues</th><th scope="col">Or par heure relevée</th><th scope="col">Heures relevées</th><th scope="col">Relevés</th><th scope="col">Journée</th><th scope="col">Opérations étranges</th></tr></thead><tbody>
           ${[...js].reverse().map((j) => `<tr><td>${esc(dateFr(j.jour, true))}</td><td>${montant(j.valeur)}</td><td>${fmtN(j.vendus)}</td><td>${parHeure(j) != null ? montant(parHeure(j)) : VIDE}</td><td>${heuresTxt(j.heures)}</td><td>${fmtN(j.releves)}</td><td>${etat(j)}</td><td>${anoJour(j.jour) ? `<a href="#/anomalies?jour=${j.jour}">${anoPill(anoJour(j.jour))}</a>` : ""}</td></tr>`).join("")}</tbody></table></div></details></section>
@@ -1125,24 +1278,24 @@
     const c = (ok, lib, val, titre) => `<span class="tn-c ${ok ? "oui" : "non"}" title="${esc(titre)}"><span aria-hidden="true">${ok ? "✓" : "✗"}</span><span class="pp">${lib}</span> <b>${val}</b></span>`;
     return `<div class="tn-conds">${c(x.couv < S.couv_max, "couverture", `${fmtN(x.couv, 2)}${NBSP}j`, `Couverture : stock de fin de journée rapporté aux ventes du jour, sous ${fmtN(S.couv_max, 2)} jour`)}${c(nb(x.ecoul) && x.ecoul >= S.ecoul_min, "écoulement", pctTxt(x.ecoul), `Écoulement : vendus pour 100 déposés, ${fmtN(100 * S.ecoul_min)} % au moins`)}${c(nb(x.dstock) && x.dstock < S.dstock_max, "stock de fin", nb(x.dstock) ? `${fmtN(100 * x.dstock)}${NBSP}% de la veille` : VIDE, `Stock de fin de journée, sous ${fmtN(100 * S.dstock_max)} % de celui de la veille`)}${c(x.pl_med >= S.pl_med_min, "plancher", `×${NBSP}${fmtN(x.pl_med, 2)}`, `Plancher du jour rapporté à la médiane vendue, ${fmtN(S.pl_med_min, 2)} fois au moins (règle forte à ${fmtN(S.pl_med_fort, 2)})`)}</div>`;
   }
-  const colsTn = (vu) => vu === "bilan" ? [{ t: "Objet", tri: "nom" }, { t: "Tension de la veille", num: true, tri: "tension", aide: "tension" }, { t: "Médiane vendue, la veille puis le lendemain" }, { t: "Variation du lendemain", num: true, tri: "var", aide: "tension_bilan" }, { t: "Vendus le lendemain", num: true }]
-    : vu === "deja" ? [{ t: "Objet", tri: "nom" }, { t: "Hausse de la veille", num: true, tri: "var" }, { t: "Les quatre conditions", aide: "tension" }, { t: "Vendus ce jour-là", num: true, tri: "vendus" }, { t: "Médiane vendue et plancher", num: true }]
-    : [{ t: "Objet", tri: "nom" }, { t: "Tension", num: true, tri: "tension", aide: "tension" }, { t: "Les quatre conditions" }, { t: "Vendus ce jour-là", num: true, tri: "vendus" }, { t: "Médiane vendue et plancher", num: true }];
+  const colsTn = (vu) => vu === "bilan" ? [{ t: "Objet", tri: "nom" }, { t: "Tension de la veille", num: true, tri: "tension", aide: "tension" }, { t: "Prix vendu, la veille puis le lendemain" }, { t: "Variation du lendemain", num: true, tri: "var", aide: "tension_bilan" }, { t: "Vendus le lendemain", num: true }]
+    : vu === "deja" ? [{ t: "Objet", tri: "nom" }, { t: "Hausse de la veille", num: true, tri: "var" }, { t: "Les quatre conditions", aide: "tension" }, { t: "Vendus ce jour-là", num: true, tri: "vendus" }, { t: "Prix vendu et moins cher en vente", num: true }]
+    : [{ t: "Objet", tri: "nom" }, { t: "Tension", num: true, tri: "tension", aide: "tension" }, { t: "Les quatre conditions" }, { t: "Vendus ce jour-là", num: true, tri: "vendus" }, { t: "Prix vendu et moins cher en vente", num: true }];
   function ligneTn(x, vu, S) {
     const o = x.o, tete = `<td class="c-objet"><div class="obj">${boutonEpingle(o)}${blocNom(o, sousNom(o))}</div></td>`, lien = ` data-lien="#/objet/${o.id}"`;
     if (vu === "bilan") return `<tr${lien}>${tete}<td class="c-tete num">${pillTn(x)}</td><td class="c-a">${pieces(x.med_vendu)} <span class="nd">→</span> ${nb(x.med_lendemain) ? pieces(x.med_lendemain) : '<span class="nd">pas de vente</span>'}</td><td class="c-b num" data-m="lendemain">${x.instable ? celluleInstable(x.med_vendu, x.med_lendemain, x.o.mv7) : variation(x.var, null, "Médiane vendue du lendemain contre celle de la veille")}</td><td class="c-c num" data-m="vendus le lendemain">${fmtN(x.vendus_lendemain)}</td></tr>`;
     const vend = `<td class="c-b num" data-m="vendus">${fmtN(x.vendus)}<span class="sec">${montant(x.valeur)} ce jour-là</span></td>`;
-    const prix = `<td class="c-c num" data-m="médiane">${pieces(x.med_vendu)}<span class="sec">plancher ${pieces(x.plancher)}</span></td>`;
+    const prix = `<td class="c-c num" data-m="prix vendu">${pieces(x.med_vendu)}<span class="sec">moins cher en vente ${pieces(x.plancher)}</span></td>`;
     if (vu === "deja") return `<tr${lien}>${tete}<td class="c-tete num">${x.instable ? celluleInstable(x.ref, x.med_vendu, x.o.mv7) : variation(x.var_veille, null, "Médiane vendue du jour contre celle de la veille")}</td><td class="c-a">${condsTn(x, S)}</td>${vend}${prix}</tr>`;
     return `<tr${lien}>${tete}<td class="c-tete num">${pillTn(x)}</td><td class="c-a">${condsTn(x, S)}</td>${vend}${prix}</tr>`;
   }
   async function vueTension(p, vivant) {
     const vue = $("#vue");
-    titre("En tension");
-    vue.innerHTML = '<div class="titre-page"><h1>En tension</h1></div><p class="attente">Chargement…</p>';
+    titre("Ce qui va monter");
+    vue.innerHTML = '<div class="titre-page"><h1>Ce qui va monter</h1></div><p class="attente">Chargement…</p>';
     const doc = await chargerFacultatif("data/tension.json");
     if (!vivant()) return;
-    if (!doc || !doc.jour) { vue.innerHTML = `<div class="titre-page"><h1>En tension</h1>${aide("tension")}</div><p class="attente">La tension du marché n'est pas encore produite par la chaîne.</p>`; return; }
+    if (!doc || !doc.jour) { vue.innerHTML = `<div class="titre-page"><h1>Ce qui va monter</h1>${aide("tension")}</div><p class="attente">La tension du marché n'est pas encore produite par la chaîne.</p>`; return; }
     const S = Object.assign({ couv_max: 0.3, ecoul_min: 0.5, dstock_max: 0.7, pl_med_min: 1.02, pl_med_fort: 1.1, deja_min: 0.05 }, doc.seuils || {});
     const lire = (cols, ls) => tab(cols, ls).map((r) => ({ ...r, forte: !!r.forte, deja: !!r.deja, o: D.parId.get(r.id) })).filter((x) => x.o);
     const L = lire(doc.colonnes, doc.lignes), B = lire((doc.bilan || {}).colonnes, (doc.bilan || {}).lignes);
@@ -1174,27 +1327,32 @@
       deja: `Les objets dont la médiane vendue de ${jour} dépasse celle de la veille de plus de ${fmtN(100 * S.deja_min)} %. Après un saut, le prix retombe plus souvent qu'il ne monte (après +20 %, -20 % le lendemain et 74 % de baisses) : c'est le moment de vendre ce qu'on en a, pas d'en acheter.${nInst(partis)}`,
       bilan: veille ? `Les objets qui étaient en tension ${veille} (trois conditions au moins, pas déjà en hausse), et ce que leur médiane vendue a fait le lendemain, ${jour}. La règle se juge ici jour après jour, contre les objets notés quelconques.${sF ? ` Les signaux forts de la veille (${fmtN(sF.n)} objets) : ${resume(sF)}.` : ""}${sA ? ` Toutes les alertes (${fmtN(sA.n)}) : ${resume(sA)}.` : ""}${sB ? ` Les objets quelconques (${fmtN(sB.n)}) : ${resume(sB)}.` : ""}${nInst(alertesV)}` : "Pas de veille complète : le bilan n'est pas calculable." };
     const vides = { tend: "Aucun objet ne se tend à ce niveau.", deja: "Aucun objet n'a sauté ce jour-là.", bilan: "Aucune alerte la veille." };
+    /* Le geste en une phrase (05/12/2026) ; les filtres et la méthode sont repliés dessous, la liste vient tout de suite. */
+    const gestes = { tend: "<b>Hausse probable demain.</b> Vous en avez : attendez demain pour vendre. Il vous en faut : achetez aujourd'hui.",
+      deja: "<b>Déjà monté.</b> Vendez ce que vous en avez. N'achetez pas : après un saut, le prix retombe le plus souvent.",
+      bilan: "<b>Ce que les alertes d'hier ont donné.</b> La règle se juge ici, jour après jour." };
+    const nFiltres = [classe, soutenuSeul, vu === "tend" && niveau !== "3", tri !== TR[0][0]].filter(Boolean).length;
     vue.innerHTML = `
-      <div class="titre-page"><h1>En tension</h1>${aide("tension")}<p class="sous">${fmtN(L.length)} objets notés sur ${jour}, la dernière journée complète</p></div>
-      <p class="tn-intro">La demande se lit dans le stock qui fond, avant que le prix ne bouge. Quatre conditions par objet et par jour : couverture sous ${fmtN(S.couv_max, 2)}${NBSP}jour (ce qui reste en vente en fin de journée, rapporté aux ventes du jour), écoulement d'au moins ${fmtN(100 * S.ecoul_min)}${NBSP}%, stock de fin de journée sous ${fmtN(100 * S.dstock_max)}${NBSP}% de celui de la veille, plancher au-dessus de la médiane vendue. Forte quand l'écoulement tient et que le plancher dépasse la médiane de ${fmtN(100 * (S.pl_med_fort - 1))}${NBSP}%.</p>
-      <div class="tuiles">
+      <div class="titre-page"><h1>Ce qui va monter</h1>${aide("tension")}<p class="sous">${fmtN(L.length)} objets notés sur ${jour}, la dernière journée complète</p></div>
+      <div class="puces serre tn-vues" role="group" aria-label="Liste">${VUES_TN.map(([k, v]) => `<button type="button" class="puce" data-tvue="${k}" aria-pressed="${k === vu}">${v} <span class="puce-n">${fmtN(k === "tend" ? tendus.length : k === "deja" ? partis.length : alertesV.length)}</span></button>`).join("")}</div>
+      <p class="geste">${gestes[vu]}</p>
+      ${pli("tn-filtres", `<b>Filtrer et trier</b>${nFiltres ? `<span class="pli-n">${fmtN(nFiltres)}</span>` : ""}<span class="compte" id="t-compte" role="status"></span>`, `
+        ${vu === "tend" ? `<div class="puces serre" role="group" aria-label="Niveau de tension"><span class="puces-l">Niveau</span>${NIVEAUX_TN.map(([k, v]) => `<button type="button" class="puce" data-tniv="${k}" aria-pressed="${k === niveau}">${v}</button>`).join("")}</div>` : ""}
+        <div class="barre">
+        <label class="champ"><span>Classe</span><select id="t-classe">${optionsClasse(classe, sc)}</select></label>
+        <label class="champ"><span>Tri</span><select id="t-tri">${TR.map(([k, v]) => `<option value="${k}"${k === tri ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label class="champ large"><span>Filtrer</span><input type="search" id="t-q" value="${esc(p.get("q") || "")}" placeholder="nom français ou anglais"></label>
+        <span class="coche-groupe"><label class="coche"><input type="checkbox" id="t-soutenu"${soutenuSeul ? " checked" : ""}> Ventes soutenues</label>${aide("soutenu")}</span>
+        </div>`, !!p.get("q"))}
+      ${pli("tn-lire", "<b>Comment lire cette liste</b><span>la règle, et ce que valaient les alertes d'hier</span>", `
+        <p class="tn-intro">La demande se lit dans le stock qui fond, avant que le prix ne bouge. Quatre conditions par objet et par jour : couverture sous ${fmtN(S.couv_max, 2)}${NBSP}jour (ce qui reste en vente en fin de journée, rapporté aux ventes du jour), écoulement d'au moins ${fmtN(100 * S.ecoul_min)}${NBSP}%, stock de fin de journée sous ${fmtN(100 * S.dstock_max)}${NBSP}% de celui de la veille, plancher au-dessus de la médiane vendue. Forte quand l'écoulement tient et que le plancher dépasse la médiane de ${fmtN(100 * (S.pl_med_fort - 1))}${NBSP}%.</p>
+        <div class="tuiles">
         ${tuile(`Se tendent ${aide("tension")}`, fmtN(tendus.length), `${fmtN(tendus.filter((x) => x.score === 4).length)} à 4 sur 4, ${fmtN(tendus.filter((x) => x.forte).length)} en règle forte`)}
         ${tuile("Déjà partis", fmtN(partis.length), `médiane de ${esc(dateFr(doc.jour, true))} à plus de ${fmtN(100 * S.deja_min)}${NBSP}% au-dessus de la veille`)}
         ${tuile(`Les alertes d'hier ${aide("tension_bilan")}`, gros(sA), sA ? `${fmtN(sA.n)} objets en tension ${veille} : ${fmtN(100 * sA.up)}${NBSP}% de hausses de plus de 5${NBSP}% le lendemain` : "pas de veille complète")}
         ${tuile("Un objet quelconque, hier", gros(sB), sB ? `${fmtN(sB.n)} objets notés ${veille} : ${fmtN(100 * sB.up)}${NBSP}% de hausses, ${fmtN(100 * sB.down)}${NBSP}% de baisses` : "pas de veille complète")}
       </div>
-      <div class="barre">
-        <div class="puces serre" role="group" aria-label="Liste">${VUES_TN.map(([k, v]) => `<button type="button" class="puce" data-tvue="${k}" aria-pressed="${k === vu}">${v} <span class="puce-n">${fmtN(k === "tend" ? tendus.length : k === "deja" ? partis.length : alertesV.length)}</span></button>`).join("")}</div>
-        ${vu === "tend" ? `<div class="puces serre" role="group" aria-label="Niveau de tension"><span class="puces-l">Niveau</span>${NIVEAUX_TN.map(([k, v]) => `<button type="button" class="puce" data-tniv="${k}" aria-pressed="${k === niveau}">${v}</button>`).join("")}</div>` : ""}
-      </div>
-      <div class="barre">
-        <label class="champ"><span>Classe</span><select id="t-classe">${optionsClasse(classe, sc)}</select></label>
-        <label class="champ"><span>Tri</span><select id="t-tri">${TR.map(([k, v]) => `<option value="${k}"${k === tri ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label class="champ large"><span>Filtrer</span><input type="search" id="t-q" value="${esc(p.get("q") || "")}" placeholder="nom français ou anglais"></label>
-        <span class="coche-groupe"><label class="coche"><input type="checkbox" id="t-soutenu"${soutenuSeul ? " checked" : ""}> Ventes soutenues</label>${aide("soutenu")}</span>
-        <span class="compte" id="t-compte" role="status"></span>
-      </div>
-      <p class="tn-lecture">${lectures[vu]}</p>
+        <p class="tn-lecture">${lectures[vu]}</p>`)}
       <div class="liste-cadre"><table class="liste tn">${entetes(colsTn(vu), tri)}<tbody id="t-corps"></tbody></table></div>
       <div class="centre" id="t-plus"></div>`;
     vue.querySelectorAll("[data-tvue]").forEach((b) => b.addEventListener("click", () => majHash({ vue: b.dataset.tvue === "tend" ? "" : b.dataset.tvue, tri: "" })));
@@ -1220,7 +1378,7 @@
   }
 
   // ------------------------------------------------------------------- classement
-  const TRIS = [["valeur", "Or échangé"], ["vendus", "Volume"], ["med", "Prix"], ["hausse", "Hausse"], ["baisse", "Baisse"], ["taux", "Écoulement"], ["stock", "Peu de stock"], ["tension", "Tension"], ["dep", "Unités déposées"], ["pl", "Plancher"], ["nom", "Nom"]];
+  const TRIS = [["valeur", "Or échangé"], ["vendus", "Volume"], ["med", "Prix"], ["hausse", "Hausse"], ["baisse", "Baisse"], ["taux", "Part vendue"], ["stock", "Peu de stock"], ["tension", "Tension"], ["dep", "Unités déposées"], ["pl", "Plancher"], ["nom", "Nom"]];
   const ALIAS_TRI = { or: "valeur", prix: "med", ecoulement: "taux", volume: "vendus" };
   function optionsClasse(classe, sc) {
     let h = '<option value="|">Toutes</option>';
@@ -1365,7 +1523,7 @@
        est sur la page de la recette). */
     const lignesFab = AP ? fab.flatMap((r) => { const cc = cheminsRecette(r[0], AP, r[1], r[3], { court: true });
       return cc.length ? [{ tete: true, t: metierFr(r[1]), h: `<a href="#/recette/${r[0]}">${esc(r[2] || "recette " + r[0])}</a>${r[3] > 1 ? `, niveau ${fmtN(r[3])}` : ""}` }, ...cc] : []; }) : [];
-    const blocFab = blocApprendre(lignesFab, fab.length > 1 ? "Comment apprendre à le fabriquer : une recette suffit" : "Comment apprendre à le fabriquer");
+    const blocFab = plierAppr("o-fab", blocApprendre(lignesFab, fab.length > 1 ? "Comment apprendre à le fabriquer : une recette suffit" : "Comment apprendre à le fabriquer"));
     /* L'objet se fabrique : ce que coûte une fabrication et ce qu'elle laisse (demande d'Emmanuel du 23/11/2026 sur la fiche
        du Heaume orné en mithril : le coût n'était que sur la page de la recette). Ce sont les chiffres de l'onglet Artisanat
        et de la page de la recette (data/artisanat.json), pas un second calcul : coût des composants au prix du jour, marge
@@ -1401,27 +1559,43 @@
       + fab.map((r) => avisCamp({ camp: campVu(r[5], r[0]), lien: r[6], plan: r[7], metier: r[1], info: campsDoc[r[7]], recette: fab.length > 1 ? (r[2] || "recette " + r[0]) : null })).join("");
     /* Caisse détournée : elle rapporte de la Faveur de marchand, et la page #/faveur dit ce que cette Faveur achète. */
     const caissesFav = (D.meta.faveur && D.meta.faveur.caisses) || {}, ptsFav = caissesFav[id];
-    const avisFav = id in caissesFav ? `<p class="avis-c mien"><b>Caisse détournée.</b> Remplie et remise, elle rapporte de la Faveur de marchand${nb(ptsFav) ? ` : <b>${fmtN(ptsFav)}</b> points de base, hors bonus de performance (valeur de l'addon WaylaidCost, à vérifier en jeu)` : ""}. <a href="#/faveur">Tout ce que la Faveur de marchand achète</a>.</p>` : "";
+    const avisFav = id in caissesFav ? `<p class="avis-c mien"><b>Caisse détournée.</b> Remplie et remise, elle rapporte de la Faveur de marchand${nb(ptsFav) ? ` : <b>${fmtN(ptsFav)}</b> points de base, hors bonus de performance (valeur de l'addon WaylaidCost) ${AVJ}` : ""}. <a href="#/faveur">Tout ce que la Faveur de marchand achète</a>.</p>` : "";
     const sous = [o.en ? esc(o.en) : null, o.classe ? `<b>${esc(classeTexte(o))}</b>` : null, o.qual ? `<b>${esc(QUAL_LIB[o.qual] || o.qual)}</b>` : null, nb(o.niv) ? `niveau ${o.niv}` : null, o.emp ? "empilable" : null,
       ...sourcesTexte(doc.sources, doc.noeud).map(esc), etqBis(o.id), etqCampObj(o.id), `<a href="${WH(o.id)}" target="_blank" rel="noopener">Wowhead ↗</a>`].filter(Boolean).join(" · ");
     const fj = [...four.values()];
     const fmoy = fj.length ? { lo: Math.round(fj.reduce((s, f) => s + f.surs, 0) / fj.length), hi: Math.round(fj.reduce((s, f) => s + f.surs + f.probables + f.possibles, 0) / fj.length), n: fj.length } : null;
-    const preuves = [fmoy && fmoy.hi > 0 ? `<b>${fmtN(fmoy.lo)} à ${fmtN(fmoy.hi)}</b> vendus par jour (${fmoy.n} jour${fmoy.n > 1 ? "s" : ""} mesuré${fmoy.n > 1 ? "s" : ""})` : `<b>${fmtQ(o.vj)}</b> vendus par jour`, nb(o.st) ? `<b>${fmtN(o.st)}</b> en vente` : null, nb(o.taux) ? `écoulement <b>${pctTxt(o.taux)}</b>` : null, hsUtile(o) != null ? `<b>${heuresTxt(o.hs)}</b> de stock` : null,
-      nb(o.mv7) ? `médiane 7 jours ${pieces(o.mv7)}` : null, nb(o.pl) ? `plancher ${pieces(o.pl)}` : null, !c && heuresLib ? `meilleures heures <b>${heuresLib}</b>` : null].filter(Boolean);
+    /* Un seul compte de ventes au premier niveau (05/12/2026) : celui des listes, sur 7 jours. La fourchette (sûres,
+       probables, possibles) et le compte par prix restent dans l'analyse repliée, où ils sont expliqués. */
+    const preuves = [`<b>${fmtQ(o.vj)}</b> vendus par jour`, nb(o.st) ? `<b>${fmtN(o.st)}</b> en vente` : null, nb(o.taux) ? (o.taux > 1 ? `il s'en vend plus qu'il ne s'en poste (<b>${pctTxt(o.taux)}</b>)` : `<b>${pctTxt(o.taux)}</b> de ce qui est posté se vend`) : null, hsUtile(o) != null ? `<b>${heuresTxt(o.hs)}</b> de stock` : null,
+      nb(o.mv7) ? `prix vendu ${pieces(o.mv7)} sur 7 jours` : null, nb(o.pl) ? `le moins cher en vente ${pieces(o.pl)}` : null, !c && heuresLib ? `meilleures heures <b>${heuresLib}</b>` : null].filter(Boolean);
     const ventesP = c && nb(c.ventes_j_prix) ? `${fmtQ(c.ventes_j_prix)} par jour${nb(c.part_prix) ? `<span class="sec">${pctTxt(c.part_prix)} des ventes</span>` : ""}` : null;
     const faitsV = c ? [nb(c.duree_h) ? ["Durée d'annonce", `${fmtN(c.duree_h)}${NBSP}h`] : null,
       c.ventes_j_prix === 0 ? ["Délai de vente attendu", "aucune vente à ce prix en 7 jours"] : delaiTxt(c.delai_h) ? ["Délai de vente attendu", delaiTxt(c.delai_h)] : null,
       ventesP ? ["Ventes à ce prix ou plus", ventesP] : null, heuresLib ? ["Meilleures heures", heuresLib] : null].filter(Boolean) : [];
     const noteV = c ? [c.regle ? String(c.regle).replace(/\s*\.?\s*$/, ".") : null, nb(c.devant) ? `${fmtN(c.devant)} unité${c.devant > 1 ? "s" : ""} en vente à ce prix ou moins.` : null,
       nb(c.prix_quartile) ? `Le premier quartile des annonces est à ${prixTexte(c.prix_quartile)}, où presque rien ne se vend : la médiane vendue des ${c.fenetre || "7 jours"} est à ${prixTexte(c.mediane)}.` : null].filter(Boolean).join(" ") : "";
+    /* Les ventes par heure du jour, en frise dans le bloc de décision (05/12/2026) : la même lecture que la carte
+       repliée plus bas (meilleures heures dans la couleur des ventes, les autres dans celle des dépôts), sans axe. */
+    const ph = Array.isArray(doc.profil_heures) && doc.profil_heures.length === 24 && doc.profil_heures.some((x) => x > 0) ? doc.profil_heures.map((x) => Number(x) || 0) : null;
+    const bestH = new Set(heuresOk || []), maxH = ph ? Math.max(...ph) : 0;
+    const frise = ph ? `<div class="v-heures"><div class="vh-t">Ventes par heure, sur 7 jours${bestH.size ? ` <span class="vh-m"><i style="background:${C.vendus}"></i>meilleures heures</span>` : ""}</div>
+          <div class="vh-b" role="img" aria-label="Unités vendues par heure du jour, heure de Paris, sur 7 jours${heuresLib ? ". Meilleures heures : " + heuresLib : ""}.">${ph.map((x, i) => `<i style="height:${Math.max(4, Math.round(100 * x / maxH))}%;background:${!bestH.size || bestH.has(i) ? C.vendus : C.dep}" title="De ${i} h à ${(i + 1) % 24} h : ${fmtN(x, 1)} vendus en 7 jours"></i>`).join("")}</div>
+          <div class="vh-x" aria-hidden="true"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div></div>` : "";
     const verdict = `<section class="verdict${c ? "" : " seul"}" aria-label="Verdict">
         <div class="v-g"><div class="v-q">Se vend-il ? ${aide("verdict")}</div>
           <div class="v-rep n${niveau}"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".7"/>${ICONES_V[niveau]}</svg>${VERDICTS[niveau]}</div>
           <ol class="v-echelle" aria-label="Échelle du verdict">${VERDICTS.map((v, i) => `<li class="${i === niveau ? `actif n${i}` : ""}"${i === niveau ? ' aria-current="true"' : ""}>${v}</li>`).join("")}</ol>
-          <ul class="v-preuve">${preuves.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+          <ul class="v-preuve">${preuves.map((x) => `<li>${x}</li>`).join("")}</ul>${c ? "" : frise}</div>
         ${c ? `<div class="v-d"><div class="v-l">Prix conseillé pour poster ${aide("conseil")}</div><div class="v-prix">${pieces(c.prix)}</div>${noteV ? `<p class="v-note">${esc(noteV)}</p>` : ""}
-          ${faitsV.length ? `<dl class="v-faits">${faitsV.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}</div>` : ""}
+          ${faitsV.length ? `<dl class="v-faits">${faitsV.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}${frise}</div>` : ""}
       </section>`;
+    /* Fiche à deux niveaux (05/12/2026) : la décision en haut, l'analyse repliée dessous. Une carte d'analyse devient un
+       bloc replié dont l'en-tête sert de poignée ; son état tient tant que le lecteur reste sur la fiche. Une carte
+       qui n'a pas la forme attendue reste telle quelle, dépliée. */
+    const plier = (idp, html, note, ouvert) => {
+      const m = html ? /^<section class="carte([^"]*)"([^>]*)><div class="carte-tete">([\s\S]*?)<\/div>([\s\S]*)<\/section>$/.exec(html.trim()) : null;
+      return m ? `<details class="carte pli-k${m[1]}" data-pli="${idp}"${(plis.has(idp) ? plis.get(idp) : !!ouvert) ? " open" : ""}${m[2]}><summary class="carte-tete">${m[3]}${note ? `<span class="pli-r">${note}</span>` : ""}</summary><div class="pli-k-c">${m[4]}</div></details>` : (html || "");
+    };
     /* Ventes et annonces par prix (25/11/2026, demande d'Emmanuel : voir où l'objet se vend vraiment, pas seulement
        le plancher affiché) : sous le verdict, avant les courbes. */
     const vp = doc.ventes_prix && Array.isArray(doc.ventes_prix.tranches) && doc.ventes_prix.tranches.length ? doc.ventes_prix : null;
@@ -1441,14 +1615,15 @@
           const v = x[2] || 0, a = x[3] || 0, tags = (i === rep.conseil ? '<span class="vp-t c">prix conseillé</span>' : "") + (i === rep.mediane ? '<span class="vp-t m">médiane vendue</span>' : "");
           return `<li class="${i === rep.conseil ? "ic" : ""}${i === rep.mediane ? " im" : ""}"><span class="vp-p">${esc(borneTxt(x))}${tags}</span><span class="vp-b"><i style="width:${(100 * v / maxq).toFixed(1)}%;background:${C.vendus}"></i><i style="width:${(100 * a / maxq).toFixed(1)}%;background:${C.pl}"></i></span><span class="vp-q"><b title="vendus en 7 jours">${fmtN(v)}</b><span title="en vente maintenant">${fmtN(a)}</span></span></li>`;
         }).join("")}</ul></section>`;
+      blocVP = plier("o-vp", blocVP, "où il se vend vraiment");
     }
-    /* cartes du bas : chacune n'existe que si sa donnée existe */
-    const cartes = [], apres = [];
+    /* cartes de l'analyse : chacune n'existe que si sa donnée existe */
+    const K = {}, apres = [];
     const joursFour = jours.filter((j) => four.has(j));
     if (joursFour.length) {
       const ref = joursFour.filter((j) => f7.has(j)), base = ref.length ? ref : joursFour.slice(-1), moy = (fn) => base.reduce((a, j) => a + fn(four.get(j)), 0) / base.length;
       const lo = moy((f) => f.surs), hi = moy((f) => f.surs + f.probables + f.possibles), sansF = jours.some((j) => !four.has(j) && parJour.has(j));
-      cartes.push(`<section class="carte" aria-labelledby="t-four"><div class="carte-tete"><h3 id="t-four">Ventes par jour, en fourchette</h3>${aide("fourchette")}</div>
+      K.four = (`<section class="carte" aria-labelledby="t-four"><div class="carte-tete"><h3 id="t-four">Ventes par jour, en fourchette</h3>${aide("fourchette")}</div>
         <div class="f-chiffres"><b>${hi > lo ? `${fmtN(lo)} à ${fmtN(hi)}` : fmtN(lo)}</b><span>ventes par jour, ${base.length > 1 ? `en moyenne sur ${base.length} jours mesurés` : `le ${esc(dateFr(base[0], true))}`}</span></div>
         <div class="legende"><span><span class="cle rect" style="background:${C.vendus}"></span>ventes sûres</span><span><span class="cle rect" style="background:${C.dep}"></span>probables et possibles en plus</span>${sansF ? `<span><span class="cle rect" style="background:${C.neutre}"></span>jour sans fourchette</span>` : ""}</div>
         <div class="graphique" id="g-four"></div>
@@ -1466,15 +1641,14 @@
       const nv = pr.niveaux.filter((x) => Array.isArray(x) && nb(x[0]) && nb(x[1])), maxq = Math.max(1, ...nv.map((x) => x[1])), somme = nv.reduce((a, x) => a + x[1], 0);
       const total = nb(pr.total) ? pr.total : somme + (pr.reste || 0), ic = c ? nv.findIndex((x) => x[0] > c.prix) : -1, ligneC = c ? `<li class="conseil"><span class="pp">${pieces(c.prix)}</span><span class="trait">prix conseillé</span></li>` : "";
       let cumul = 0;
-      cartes.push(`<section class="carte" aria-labelledby="t-prof"><div class="carte-tete"><h3 id="t-prof">Profondeur du marché</h3>${aide("profondeur")}</div>
+      K.prof = (`<section class="carte" aria-labelledby="t-prof"><div class="carte-tete"><h3 id="t-prof">Profondeur du marché</h3>${aide("profondeur")}</div>
         <p class="carte-sous">${fmtN(total)} unité${total > 1 ? "s" : ""} en vente au dernier relevé, de la moins chère à la plus chère</p>
         <ul class="prof">${nv.map(([px, q], i) => { cumul += q; return (i === ic ? ligneC : "") + `<li tabindex="0" data-bulle="${esc(JSON.stringify({ p: px, q, cumul }))}"><span class="pp">${pieces(px)}</span><span class="pb"><i style="width:${(100 * q / maxq).toFixed(1)}%"></i></span><span class="pq">${fmtN(q)}</span></li>`; }).join("")}
           ${c && ic < 0 ? ligneC : ""}${pr.reste > 0 ? `<li class="reste">et ${fmtN(pr.reste)} unité${pr.reste > 1 ? "s" : ""} plus chère${pr.reste > 1 ? "s" : ""}</li>` : ""}</ul></section>`);
     }
-    const ph = Array.isArray(doc.profil_heures) && doc.profil_heures.length === 24 && doc.profil_heures.some((x) => x > 0) ? doc.profil_heures.map((x) => Number(x) || 0) : null;
     if (ph) {
       const best = new Set(heuresOk || []), totalH = ph.reduce((a, x) => a + x, 0), pic = ph.indexOf(Math.max(...ph)), coul = (i) => !best.size || best.has(i) ? C.vendus : C.dep;
-      cartes.push(`<section class="carte" aria-labelledby="t-heures"><div class="carte-tete"><h3 id="t-heures">Ventes par heure du jour</h3>${aide("heures")}</div>
+      K.heures = (`<section class="carte" aria-labelledby="t-heures"><div class="carte-tete"><h3 id="t-heures">Ventes par heure du jour</h3>${aide("heures")}</div>
         ${best.size ? `<div class="legende"><span><span class="cle rect" style="background:${C.vendus}"></span>meilleures heures</span><span><span class="cle rect" style="background:${C.dep}"></span>autres heures</span></div>` : '<p class="carte-sous">Unités vendues par heure de Paris, sur 7 jours</p>'}
         <div class="graphique" id="g-heures"></div>
         <details class="tableau-vue"><summary>Les mêmes données en tableau</summary><div class="tv-cadre"><table class="tv"><thead><tr><th scope="col">Heure de Paris</th><th scope="col">Vendus en 7 jours</th><th scope="col">Part</th></tr></thead><tbody>
@@ -1484,18 +1658,18 @@
         bulle: (i) => `<div class="t">De ${i} h à ${(i + 1) % 24} h, heure de Paris</div>` + rangee(coul(i), "Vendus en 7 jours", fmtN(ph[i], 1)) + rangee(null, "Part des ventes", pctTxt(ph[i] / totalH)) }));
     }
     const pal = Array.isArray(doc.paliers) ? doc.paliers.filter((x) => x && x.palier != null && nb(x.n)) : [];
-    if (pal.length) cartes.push(`<section class="carte" aria-labelledby="t-pal"><div class="carte-tete"><h3 id="t-pal">À quel prix ça part</h3>${aide("paliers")}</div>
+    if (pal.length) K.pal = (`<section class="carte" aria-labelledby="t-pal"><div class="carte-tete"><h3 id="t-pal">À quel prix ça part</h3>${aide("paliers")}</div>
       <div class="tv-cadre"><table class="tv pal"><thead><tr><th scope="col">Prix de l'annonce</th><th scope="col">Posées</th><th scope="col">Vendues</th><th scope="col">En 1 h</th><th scope="col">Perdues</th><th scope="col">En vente</th></tr></thead><tbody>
         ${pal.map((x) => `<tr><td>${esc(x.palier)}</td><td>${fmtN(x.n)}</td><td><b>${fmtN(x.vendu)}</b>${x.n > 0 && nb(x.vendu) ? ` <span class="nd">(${pctTxt(x.vendu / x.n)})</span>` : ""}</td><td>${fmtN(x.vendu_1h)}</td><td>${fmtN(x.perdu)}</td><td>${fmtN(x.encore)}</td></tr>`).join("")}</tbody></table></div></section>`);
     const comp = doc.composant_de || [];
     if (fab.length || comp.length) {
       const avec = comp.map((r) => ({ r, pr: r[3] ? D.parId.get(r[3]) : null })), vus = avec.filter((x) => x.pr).sort((a, b) => (b.pr.vj || 0) - (a.pr.vj || 0)), sans = avec.filter((x) => !x.pr);
       const li = ({ r, pr }) => `<li><div><a class="nom ${qcl(pr.qual)}" href="#/recette/${r[0]}">${esc(pr.nom)}</a><span class="en">${esc(r[2] || "recette " + r[0])} · ${esc(metierFr(r[1]))}</span></div><div class="r-d">${nb(pr.mv7) ? pieces(pr.mv7) : '<span class="nd">pas de vente</span>'}<span class="en">${fmtQ(pr.vj)} vendus par jour</span></div></li>`;
-      cartes.push(`<section class="carte" aria-labelledby="t-rec"><div class="carte-tete"><h3 id="t-rec">Recettes liées</h3>${aide("recettes")}</div>
+      K.rec = (`<section class="carte" aria-labelledby="t-rec"><div class="carte-tete"><h3 id="t-rec">Recettes liées</h3>${aide("recettes")}</div>
         ${fab.length ? `<h4>Fabriqué par</h4><ul class="recettes">${fab.map((r) => `<li><div><span class="nom-l"><a class="nom" href="#/recette/${r[0]}">${esc(r[2] || "recette " + r[0])}</a>${etqCamp(campVu(r[5], r[0]), r[1], r[6], campsDoc[r[7]])}</span><span class="en">${esc(metierFr(r[1]))}${r[3] ? ", niveau " + fmtN(r[3]) : ""}${r[4] && r[4] !== 1 ? `, ${fmtN(r[4], 2)} par fabrication` : ""}</span></div></li>`).join("")}</ul>` : ""}
-        ${comp.length ? `<h4>Entre dans ${fmtN(comp.length)} recette${comp.length > 1 ? "s" : ""}</h4><ul class="recettes">${vus.slice(0, 8).map(li).join("")}</ul>
-          ${vus.length > 8 ? `<details class="suite"><summary>Les ${fmtN(vus.length - 8)} autres</summary><ul class="recettes">${vus.slice(8).map(li).join("")}</ul></details>` : ""}
-          ${sans.length ? `<ul class="recettes"><li><span class="autres">${vus.length ? "Aussi, sans" : "Sans"} produit vu à l'hôtel des ventes : ${sans.map(({ r }) => `<a href="#/recette/${r[0]}">${esc(r[2] || "recette " + r[0])}</a> (${esc(metierFr(r[1]))})`).join(", ")}.</span></li></ul>` : ""}` : ""}</section>`);
+        ${comp.length ? `<h4>Entre dans ${fmtN(comp.length)} recette${comp.length > 1 ? "s" : ""}</h4><ul class="recettes">${vus.slice(0, 5).map(li).join("")}</ul>
+          ${vus.length > 5 || sans.length ? `<details class="suite"><summary>Tout voir (${fmtN(Math.max(0, vus.length - 5) + sans.length)} de plus)</summary>${vus.length > 5 ? `<ul class="recettes">${vus.slice(5).map(li).join("")}</ul>` : ""}
+          ${sans.length ? `<ul class="recettes"><li><span class="autres">${vus.length ? "Aussi, sans" : "Sans"} produit vu à l'hôtel des ventes : ${sans.map(({ r }) => `<a href="#/recette/${r[0]}">${esc(r[2] || "recette " + r[0])}</a> (${esc(metierFr(r[1]))})`).join(", ")}.</span></li></ul>` : ""}</details>` : ""}` : ""}</section>`);
     }
     const fait = (k, v, sec) => `<div><dt>${k}</dt><dd>${v}${sec ? `<span class="sec">${sec}</span>` : ""}</dd></div>`;
     /* Tension du marché (02/12/2026) : le score de la dernière journée complète, ses quatre conditions et sa lecture. */
@@ -1507,12 +1681,12 @@
         : tn.forte ? "Signal fort : l'écoulement tient et le plancher dépasse la médiane vendue de 10 %, les annonces les moins chères sont absorbées avant la photo suivante."
         : tn.score === 4 ? "Les quatre conditions sont réunies : le stock fond, l'écoulement tient, le plancher décolle."
         : tn.score === 3 ? "Trois conditions sur quatre : le marché se tend, sans signal fort." : tn.score === 2 ? "Deux conditions sur quatre : rien de net." : "Pas de tension : l'offre couvre la demande.";
-      cartes.push(`<section class="carte" aria-labelledby="t-tension"><div class="carte-tete"><h3 id="t-tension">Tension du marché, ${esc(dateFr(tn.jour, true))}</h3>${aide("tension")}</div>
+      K.tn = (`<section class="carte" aria-labelledby="t-tension"><div class="carte-tete"><h3 id="t-tension">Tension du marché, ${esc(dateFr(tn.jour, true))}</h3>${aide("tension")}</div>
         <div class="tn-score ${etat}">${tn.score}/4${tn.forte && !tn.deja ? '<span class="tn-tag">forte</span>' : ""}${tn.deja ? '<span class="tn-tag">déjà en hausse</span>' : ""}</div><p class="carte-sous">${lecture}</p>
         <dl class="faits">${cond(0, "Couverture", `${fmtN(tn.couv, 2)}${NBSP}j`, "stock de fin de journée rapporté aux ventes du jour, sous 0,3 j")}${cond(1, "Écoulement", pctTxt(tn.ecoul), "vendus pour 100 déposés, 50 % au moins")}
           ${cond(2, "Stock de fin de journée", nb(tn.dstock) ? `${fmtN(100 * tn.dstock)}${NBSP}% de la veille` : VIDE, "sous 70 % de la veille")}${cond(3, "Plancher", `${fmtN(tn.pl_med, 2)} fois la médiane vendue`, "au-dessus de la médiane vendue du jour")}</dl></section>`);
     }
-    cartes.push(`<section class="carte" aria-labelledby="t-chiffres"><div class="carte-tete"><h3 id="t-chiffres">Les chiffres des 7 jours</h3>${aide("ecoulement", "Écoulement et heures de stock")}</div>
+    K.chiffres = (`<section class="carte" aria-labelledby="t-chiffres"><div class="carte-tete"><h3 id="t-chiffres">Les chiffres des 7 jours</h3>${aide("ecoulement", "Écoulement et heures de stock")}</div>
       <dl class="faits">${fait(fmoy && fmoy.hi > 0 ? "Vendus par jour, compte d'origine" : "Vendus par jour", fmtQ(o.vj))}${fait("Or vendu par jour", montant(o.valj), `${prixTexte(val7)} sur la fenêtre`)}
         ${fait("Médiane vendue", pieces(o.mv7))}${fait("Dernier jour vendu", pieces(o.mv1), nb(o.tend) ? `${variation(o.tend)} contre la médiane des 7 jours` : "")}
         ${fait("Plancher du dernier jour", pieces(o.pl), `relevés du ${esc(dateFr(o.dernier, true))}`)}${fait("Déposés par jour", fmtQ(o.dep), `${fmtN(dep7)} sur la fenêtre`)}
@@ -1520,18 +1694,25 @@
         ${fait("En vente au dernier relevé", fmtN(o.st))}${fait("Expirés pour 100 vendus", v7 ? fmtN(100 * ex7 / v7) : VIDE, `${fmtN(ex7)} unités expirées`)}
         ${fait(`Depuis le ${esc(dateFr(o.premier, true))}`, `${fmtN(o.vtot)} vendus`, prixTexte(o.valtot))}</dl></section>`);
     const sorties = serie.some((l) => l && ventes(l).f && ventes(l).f.exclus != null);
+    /* L'analyse, repliée : ventes par prix, par heure, courbes par jour, profondeur, recettes liées, puis la tension
+       et tous les chiffres. La mention à droite de chaque titre dit ce qu'on y trouve. */
+    const nRec = fab.length + comp.length, ouvertPV = plis.has("o-pv") ? plis.get("o-pv") : !!p.get("fenetre");
+    const chiffres = [K.tn, K.four, K.pal, K.chiffres].filter(Boolean);
+    const blocChiffres = `<details class="carte pli-k" data-pli="o-chiffres"${plis.get("o-chiffres") ? " open" : ""}><summary class="carte-tete"><h3>${K.tn ? "Tension et tous les chiffres" : "Tous les chiffres"}</h3><span class="pli-r">${[tn ? `tension ${tn.score}/4` : null, K.four ? "fourchette de ventes" : null, "7 jours"].filter(Boolean).join(", ")}</span></summary><div class="pli-k-c"><div class="grille-2">${chiffres.join("")}</div></div></details>`;
     vue.innerHTML = `${enteteObjet(o)}<p class="o-sous">${sous}</p>${avisFav}${avisC}${blocPlan}${blocRenta}${verdict}${blocCout}${blocFab}${blocVP}${blocBis(o)}
-      <div class="g-tete"><h2>Prix, stock et volumes par jour ${aide("pv")}</h2>
-        <div class="segments" role="group" aria-label="Fenêtre de temps">${FEN.filter(([k]) => k !== "90" || fenetre === "90" || tous.length > 30).map(([k, v]) => `<button type="button" id="o-f-${k}" data-fenetre="${k}" class="${k === fenetre ? "actif" : ""}" aria-pressed="${k === fenetre}">${v}</button>`).join("")}</div></div>
-      <div class="carte">
+      ${plier("o-heures", K.heures, heuresLib ? `meilleures heures ${heuresLib}` : "")}
+      <details class="carte pli-k" data-pli="o-pv"${ouvertPV ? " open" : ""}><summary class="carte-tete"><h3>Prix, stock et volumes par jour</h3>${aide("pv")}<span class="pli-r">la tendance, jour par jour</span></summary><div class="pli-k-c">
+        <div class="g-tete"><div class="segments" role="group" aria-label="Fenêtre de temps">${FEN.filter(([k]) => k !== "90" || fenetre === "90" || tous.length > 30).map(([k, v]) => `<button type="button" id="o-f-${k}" data-fenetre="${k}" class="${k === fenetre ? "actif" : ""}" aria-pressed="${k === fenetre}">${v}</button>`).join("")}</div></div>
         <div class="legende"><span><span class="cle" style="border-color:${C.med}"></span>médiane vendue</span><span><span class="cle" style="border-color:${C.pl}"></span>plancher</span><span><span class="cle" style="border-color:${C.stock}"></span>en vente, médiane du jour</span><span><span class="cle fine" style="border-color:${C.stockfin}"></span>en fin de journée</span><span><span class="cle rect" style="background:${C.dep}"></span>déposés</span><span><span class="cle rect" style="background:${C.vendus}"></span>vendus</span>${jours.some((j) => { const x = journee(j); return x && !x.complet; }) ? '<span><span class="cle rect" style="background:var(--bg-3)"></span>collecte incomplète ou en cours</span>' : ""}</div>
         <div class="graphique" id="g-pv"></div>
         ${fenetre !== "tout" && Number(fenetre) > tous.length ? `<p class="petit">La collecte de cet objet commence le ${esc(dateFr(premier))} : ${fmtN(tous.length)} jour${tous.length > 1 ? "s" : ""} disponible${tous.length > 1 ? "s" : ""}.</p>` : ""}
         <details class="tableau-vue"><summary>Les mêmes données en tableau</summary><div class="tv-cadre"><table class="tv large"><thead><tr>${["Jour", "Déposés", "Vendus", "Écoulement", "Or vendu", "Médiane vendue", "Plancher", "Premier quartile", "Médiane des annonces", "En vente", "En fin de journée", "Annonces", "Expirés", "Retraits", "Incertains", ...(sorties ? ["Sorties sans vente"] : []), "Relevés", "Heures"].map((t) => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>
           ${serie.map((l, i) => [l, jours[i]]).reverse().filter(([l]) => l).map(([l, j]) => { const x = ventes(l), jj = journee(j); return `<tr class="${jj && !jj.complet ? "gris" : ""}"><td>${dateCourt(j)}${jj && !jj.complet ? " *" : ""}</td><td>${fmtN(l.deposes)}</td><td>${ventesTxt(l)}</td><td>${l.deposes >= 20 ? pctTxt(x.v / l.deposes) : VIDE}</td><td>${montant(l.valeur)}</td><td>${l.vendus ? pieces(l.med_vendu) : VIDE}</td><td>${pieces(l.plancher)}</td><td>${pieces(l.p25)}</td><td>${pieces(l.med_annonces)}</td><td>${fmtN(l.stock)}</td><td>${fmtN(l.stock_fin)}</td><td>${fmtN(l.annonces)}</td><td>${fmtN(l.expires)}</td><td>${fmtN(l.retraits)}</td><td>${fmtN(l.incertains)}</td>${sorties ? `<td>${x.f ? fmtN(x.f.exclus) : VIDE}</td>` : ""}<td>${fmtN(l.releves)}</td><td>${heuresTxt(jj && jj.heures)}</td></tr>`; }).join("")}</tbody></table></div>
           <p class="petit">* collecte incomplète ou journée en cours</p></details>
-      </div>
-      <div class="grille-2">${cartes.join("")}</div>`;
+      </div></details>
+      ${plier("o-prof", K.prof, pr && nb(pr.total) ? `${fmtN(pr.total)} en vente` : "")}
+      ${plier("o-rec", K.rec, nRec ? `${fmtN(nRec)} recette${nRec > 1 ? "s" : ""}` : "")}
+      ${blocChiffres}`;
     majEpingles();
     $$("[data-fenetre]", vue).forEach((b) => b.addEventListener("click", () => majHash({ fenetre: b.dataset.fenetre })));
     graphiquePanneaux($("#g-pv"), { jours, titre: `Prix, stock et volumes par jour de ${o.nom}.`, vide: "Aucun relevé sur cette fenêtre.",
@@ -1572,8 +1753,8 @@
     + `<option value="${cm.mes.length ? "tous" : ""}"${cm.choix === "" ? " selected" : ""}>Tous</option>` + liste.map(([k, v]) => `<option value="${esc(k)}"${k === cm.choix ? " selected" : ""}>${esc(v)}</option>`).join("");
   /* Raison d'une recette non chiffrable, en clair. */
   const RAISONS = { jamais_vu: "produit jamais vu à l'hôtel des ventes", sans_vente: "aucune vente du produit en 7 jours", composant: "composant sans prix", sans_annonce: "aucune annonce du produit en ce moment" };
-  const ETATS = [["rentable", "Rentables"], ["perte", "À perte"], ["nc", "Non chiffrables"], ["toutes", "Toutes"]];
-  const etqFragile = (x) => x.fragile ? `<span class="etq-f" title="${x.marge7 > 0 ? "Rentable à la médiane vendue des 7 jours, à perte au plancher du moment" : "À perte à la médiane vendue des 7 jours, rentable au plancher du moment"}">fragile</span>` : "";
+  const ETATS = [["coup", "Valent le coup"], ["rentable", "Rentables"], ["perte", "À perte"], ["nc", "Non chiffrables"], ["toutes", "Toutes"]];
+  const etqFragile = (x) => x.fragile ? `<span class="etq-f" title="${x.marge7 > 0 ? "Rentable au prix vendu des 7 jours (la médiane vendue), à perte au moins cher en vente du moment (le plancher)" : "À perte au prix vendu des 7 jours (la médiane vendue), rentable au moins cher en vente du moment (le plancher)"}">fragile</span>` : "";
   /* Revente « au plancher du moment » plafonnée (25/11/2026, fiche du Chaperon terrestre en soie) : quand le plancher dépasse
      plancher_max fois la médiane vendue des 7 jours, la marge « au plancher du moment » est calculée à ce plafond et non au
      plancher affiché. La fiche d'un objet et la page de sa recette le disent, comme l'étiquette « plafonné » de l'artisanat. */
@@ -1654,12 +1835,15 @@
       let marge = marge7, raison = r.raison || null;
       if (moment && !nc7) { marge = nb(r.marge_instant) ? r.marge_instant : null; if (marge == null) raison = "sans_annonce"; }
       const etat = marge == null ? "nc" : marge > 0 ? "rentable" : "perte", ecoul = r.ecoulable_j || 0, vj = r.vendus_j || 0, note = etoilesDe(r.spell);
-      return { spell: r.spell, metier: String(r.metier), nom: r.nom_en || "recette " + r.spell, niv: r.niveau, pid: r.produit, pnom: r.produit_nom, qp: r.qp, cout: r.cout,
+      const x = { spell: r.spell, metier: String(r.metier), nom: r.nom_en || "recette " + r.spell, niv: r.niveau, pid: r.produit, pnom: r.produit_nom, qp: r.qp, cout: r.cout,
         mv7: r.med_vendu_7j, plI: r.plancher_instant, revI: r.revente_instant, stI: r.stock_instant, marge7, marge, etat, raison, net: marge != null && nb(r.cout) ? r.cout + marge : null,
         renta: marge != null && r.cout > 0 ? marge / r.cout : null, vj, ecoul, rh: r.recharge_h ?? null, taux: r.taux_produit ?? null, fragile: !!r.fragile,
         gain: marge == null ? null : moment ? Math.round(marge * ecoul) : (r.gain_j || 0), marche: marge == null ? null : moment ? Math.round(marge * vj) : (r.marche_j || 0),
         manque: (r.composants || []).filter((c) => c[2] == null).map((c) => c[0]), k: norm(r.nom_en) + " | " + norm(r.produit_nom),
-        camp: r.camp ?? null, campP: campObjet(r.produit), lien: r.lien ?? null, plan: r.plan ?? null, fav: r.faveur ?? null, note, et: note ? note[0] : 0 };
+        camp: r.camp ?? null, campP: campObjet(r.produit), lien: r.lien ?? null, plan: r.plan ?? null, fav: r.faveur ?? null, note, et: note ? note[0] : 0, comp: r.composants || [] };
+      /* « Vaut le coup » (05/12/2026) : rentable, marge d'au moins 10 % du coût, et au moins 5 po par jour pour un vendeur (COUP). */
+      x.coup = x.etat === "rentable" && x.renta != null && x.renta >= COUP.marge && (x.gain || 0) >= COUP.gain;
+      return x;
     });
     /* Camp : les recettes dont le plan est réservé à l'autre camp restent dans la liste, grisées, sauf si le lecteur les masque. */
     const campsArt = doc.camps || {}, autreCamp = monCamp === "horde" ? "alliance" : monCamp === "alliance" ? "horde" : null;
@@ -1673,43 +1857,51 @@
     const memeChoix = (a, b) => a.length === b.length && a.every((m) => b.includes(m));
     const versHash = (ids) => { const t = [...ids].sort((a, b) => a - b); return !t.length ? (cm.mes.length ? "tous" : "") : memeChoix(t, cm.mes) ? "" : t.join("-"); };
     /* Tri : la difficulté d'abord quand les étoiles sont publiées (liste groupée), sinon le gain par jour comme avant. */
-    const TR = [...(E ? [["diff", "Difficulté, puis gain par jour"]] : []), ["gain", "Gain par jour d'un vendeur"], ["marge", "Marge nette par fabrication"], ["renta", "Marge nette en % du coût"], ["marche", "Taille du marché"], ["vj", "Ventes du produit"], ["taux", "Écoulement du produit"], ["niveau", "Niveau requis"], ...(D.bis ? [["bis", "Rang au niveau 60"]] : [])];
+    const TR = [...(E ? [["diff", "Difficulté, puis gain par jour"]] : []), ["gain", "Gain par jour d'un vendeur"], ["marge", "Marge nette par fabrication"], ["renta", "Marge nette en % du coût"], ["marche", "Taille du marché"], ["vj", "Ventes du produit"], ["taux", "Part vendue du produit"], ["niveau", "Niveau requis"], ...(D.bis ? [["bis", "Rang au niveau 60"]] : [])];
     const fb = bisFiltre(p.get("bis"));
     const tri = TR.some(([k]) => k === p.get("tri")) ? p.get("tri") : TR[0][0], groupe = tri === "diff", nivMax = p.get("niveau") || "";
-    const etat = ETATS.some(([k]) => k === p.get("etat")) ? p.get("etat") : p.get("tous") === "1" ? "toutes" : "rentable";
+    const etat = ETATS.some(([k]) => k === p.get("etat")) ? p.get("etat") : p.get("tous") === "1" ? "toutes" : "coup";
     /* Niveaux de difficulté retenus (aucun : tous) ; 0 désigne les recettes non classées. */
     const Dsel = new Set(E ? String(p.get("diff") || "").split(/[-,]/).filter((k) => /^[0-5]$/.test(k)).map(Number) : []);
     const versDiff = (s) => [...s].sort((a, b) => (a || 9) - (b || 9)).join("-");
     const nm = Number(nivMax) || 0;
-    const resumeR = [(monCamp === "tous" ? "les deux camps" : CAMPS[monCamp]) + (masquerAutreCamp && autreCamp ? `, plans ${CAMPS[autreCamp]} masqués` : ""), `remise ${maRemise}${NBSP}%`,
-      moment ? "revente au plancher du moment" : "revente à la médiane vendue 7 j", nm ? `niveau ${fmtN(nm)} au plus` : "", favSeul ? "plans en Faveur seuls" : "", fb ? "rang au niveau 60 filtré" : ""].filter(Boolean).join(" · ");
+    /* « À mon niveau » (05/12/2026) : chaque métier dont le lecteur a donné le niveau est borné à ce niveau ; les autres
+       métiers ne sont pas filtrés. Coché d'office, ?moi=0 le décoche. */
+    const aNiveau = mesNiveaux.size > 0, moi = aNiveau && p.get("moi") !== "0";
+    const nivMoi = (x) => { const n = niveauDe(x.metier); return n == null || (x.niv || 0) <= n; };
+    const vc = etat === "coup";
+    /* Ce qui s'écarte de la liste d'office : le compte s'affiche sur le bloc replié des filtres. */
+    const nRegl = [tri !== TR[0][0], !vc, p.get("q"), nm, favSeul, fb, moment].filter(Boolean).length;
+    const resumeR =[(monCamp === "tous" ? "les deux camps" : CAMPS[monCamp]) + (masquerAutreCamp && autreCamp ? `, plans ${CAMPS[autreCamp]} masqués` : ""), `remise ${maRemise}${NBSP}%`,
+      moment ? "revente au moins cher du moment" : "revente au prix vendu 7 j", nm ? `niveau ${fmtN(nm)} au plus` : "", favSeul ? "plans en Faveur seuls" : "", fb ? "rang au niveau 60 filtré" : ""].filter(Boolean).join(" · ");
     vue.innerHTML = `
-      <div class="titre-page"><h1>Ce qui est rentable à fabriquer</h1>${aide("artisanat")}<p class="sous">Prix des composants du ${esc(dateFr(doc.jour, true))}${doc.remise ? `, remise de ${doc.remise}${NBSP}% chez les marchands` : ""}, commission de ${fmtN(100 * doc.commission)}${NBSP}% déduite, revente ${moment ? "au plancher du moment" : "à la médiane vendue des 7 jours"}</p></div>
+      <div class="titre-page"><h1>Ce qui est rentable à fabriquer</h1>${aide("artisanat")}<p class="sous">Prix des composants du ${esc(dateFr(doc.jour, true))}${doc.remise ? `, remise de ${doc.remise}${NBSP}% chez les marchands` : ""}, commission de ${fmtN(100 * doc.commission)}${NBSP}% déduite, revente ${moment ? "au moins cher en vente du moment" : "au prix vendu des 7 jours"}</p></div>
       <div class="am" id="a-metiers" role="group" aria-label="Métiers"></div>
       ${E ? `<div class="ad" id="a-diff" role="group" aria-label="Difficulté d'obtenir la recette"></div><p class="ad-pied" id="a-diff-pied"></p>` : ""}
-      <div class="barre">
+      <div class="coches">${aNiveau ? `<label class="coche"><input type="checkbox" id="a-moi"${moi ? " checked" : ""}> À mon niveau</label>` : '<a class="lien-p" href="#/profil">Indiquer mes niveaux</a>'}<span class="compte" id="a-compte" role="status"></span></div>
+      ${pli("a-filtres", `<b>Filtrer, trier, régler</b>${nRegl ? `<span class="pli-n">${fmtN(nRegl)}</span>` : ""}<span class="pli-r">${esc(ETATS.find(([k]) => k === etat)[1].toLowerCase())}</span>`, `<div class="barre">
         <label class="champ"><span>Tri</span><select id="a-tri">${TR.map(([k, v]) => `<option value="${k}"${k === tri ? " selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="champ"><span>Afficher</span><select id="a-etat"></select></label>
         <label class="champ large"><span>Filtrer</span><input type="search" id="a-q" value="${esc(p.get("q") || "")}" placeholder="recette ou produit"></label>
-        <span class="compte" id="a-compte" role="status"></span>
       </div>
       <details class="ar" id="a-reglages"${arOuvert ? " open" : ""}><summary><b>Réglages</b><span class="ar-r">${esc(resumeR)}</span></summary><div class="ar-c">
         <label class="champ"><span>Niveau au plus</span><input type="number" id="a-niv" min="1" max="300" step="5" value="${esc(nivMax)}" placeholder="300"></label>
         ${D.bis ? `<label class="champ"><span>Rang au niveau 60</span><select id="a-bis">${optionsBis(fb)}</select></label>` : ""}
         <div class="puces serre" role="group" aria-label="Prix de revente"><span class="puces-l">Revente ${aide("lecture")}</span>
-          <button type="button" class="puce" data-prix="" aria-pressed="${!moment}">médiane vendue 7 j</button><button type="button" class="puce" data-prix="moment" aria-pressed="${moment}">plancher du moment</button></div>
+          <button type="button" class="puce" data-prix="" aria-pressed="${!moment}">prix vendu 7 j</button><button type="button" class="puce" data-prix="moment" aria-pressed="${moment}">moins cher du moment</button></div>
         <div class="puces serre" role="group" aria-label="Recettes accessibles à"><span class="puces-l">Mon camp ${aide("camp")}</span>
           ${[["horde", "Horde"], ["alliance", "Alliance"], ["tous", "les deux"]].map(([k, v]) => `<button type="button" class="puce" data-camp="${k}" aria-pressed="${k === monCamp}">${v}</button>`).join("")}
           ${autreCamp ? `<button type="button" class="puce" id="a-masque" aria-pressed="${masquerAutreCamp}" title="Masquer les recettes dont le plan n'est accessible qu'à ${CAMPS_DE[autreCamp]}, ou dont le produit lui est réservé">masquer les plans ${CAMPS[autreCamp]} <span class="puce-n" id="a-nhors"></span></button>` : ""}</div>
         <div class="puces serre" role="group" aria-label="Votre remise chez les marchands"><span class="puces-l">Ma remise chez les marchands ${aide("remise")}</span>
           ${REMISES.map((k) => `<button type="button" class="puce" data-remise="${k}" aria-pressed="${k === maRemise}">${k}${NBSP}%</button>`).join("")}</div>
         <div class="puces serre" role="group" aria-label="Plans en Faveur de marchand"><button type="button" class="puce" id="a-fav" aria-pressed="${favSeul}" title="Ne garder que les recettes dont le plan s'achète en Faveur de marchand, la monnaie des caisses détournées">plans en Faveur <span class="puce-n">${fmtN(Lcamp.filter((x) => nb(x.fav)).length)}</span></button><a class="fv-lien" href="#/faveur">ce que la Faveur achète</a></div>
-      </div></details>
+      </div></details>`, !!p.get("q") || arOuvert)}
       <div class="liste-cadre"><table class="liste art">${entetes([{ t: "Recette" }, { t: "Coût et revente", aide: "coutRevente" }, { t: "Marge nette", num: true, tri: "marge", alt: { tri: "renta", t: "en" + NBSP + "%", titre: "Classer par marge nette en pourcentage du coût de fabrication" } }, { t: "Demande", tri: "vj", aide: "ecoulement" }, { t: "Gain par jour", num: true, tri: "gain" }], tri)}<tbody id="a-corps"></tbody></table></div>
       <div class="centre" id="a-plus"></div>`;
     const triDe = (t) => majHash({ tri: t === TR[0][0] ? "" : t });
     $("#a-tri").addEventListener("change", (e) => triDe(e.target.value));
     $("#a-niv").addEventListener("change", (e) => majHash({ niveau: e.target.value }));
+    if ($("#a-moi")) $("#a-moi").addEventListener("change", (e) => majHash({ moi: e.target.checked ? "" : "0" }));
     if ($("#a-bis")) $("#a-bis").addEventListener("change", (e) => majHash({ bis: e.target.value }));
     $("#a-reglages").addEventListener("toggle", (e) => { arOuvert = e.currentTarget.open; });
     /* Hors du panneau, au-dessus de la liste (métier, tuile, tri, état, filtre) : il se replie. En phase de capture, donc
@@ -1727,16 +1919,16 @@
     const cmp = { diff: desc("gain"), gain: desc("gain"), renta: desc("renta"), marche: desc("marche"), marge: desc("marge"), vj: desc("vj"), taux: desc("taux"),
       niveau: (a, b) => ((a.niv || 999) - (b.niv || 999)) || ((b.gain ?? -1e18) - (a.gain ?? -1e18)),
       bis: (a, b) => (bisRang(a.pid, fb) - bisRang(b.pid, fb)) || ((b.gain ?? -1e18) - (a.gain ?? -1e18)) }[tri];
-    const auNiveau = L.filter((x) => (!nm || (x.niv || 0) <= nm) && (!fb || bisDe(x.pid, fb).length));
+    const auNiveau = L.filter((x) => (!nm || (x.niv || 0) <= nm) && (!moi || nivMoi(x)) && (!fb || bisDe(x.pid, fb).length));
     /* Les métiers : une puce par métier, les vôtres d'abord, avec le nombre de ses recettes rentables. Un clic retient un
        métier, un second le retire ; le choix peut se mémoriser comme « mes métiers ». L'attribut est data-am et non
        data-metier : le gestionnaire global des puces .puce[data-metier] (page Mes objets) mémorise le métier au clic. */
-    const parMetier = metiers.map(([k, v]) => { const l = auNiveau.filter((x) => x.metier === k && !horsRec(x)); return { k, v, r: l.filter((x) => x.etat === "rentable").length, p: l.filter((x) => x.etat === "perte").length, n: l.filter((x) => x.etat === "nc").length }; })
+    const parMetier = metiers.map(([k, v]) => { const l = auNiveau.filter((x) => x.metier === k && !horsRec(x)); return { k, v, c: l.filter((x) => x.coup).length, r: l.filter((x) => x.etat === "rentable").length, p: l.filter((x) => x.etat === "perte").length, n: l.filter((x) => x.etat === "nc").length }; })
       .filter((m) => m.r + m.p + m.n);
     const miens = parMetier.filter((m) => cm.mes.includes(m.k)), estMes = S.length > 0 && memeChoix(S, cm.mes);
     const nomsMes = cm.mes.map(metierFr).sort((a, b) => a.localeCompare(b, "fr")).join(", ");
     $("#a-metiers").innerHTML = ([...miens, ...parMetier.filter((m) => !cm.mes.includes(m.k))].map((m, i) =>
-      `${i === miens.length && miens.length ? '<span class="am-sep" aria-hidden="true"></span>' : ""}<button type="button" class="puce" data-am="${esc(m.k)}" aria-pressed="${S.includes(m.k)}" title="${esc(m.v)} : ${fmtN(m.r)} rentables, ${fmtN(m.p)} à perte, ${fmtN(m.n)} non chiffrables">${esc(m.v)} <span class="puce-n">${fmtN(m.r)}</span></button>`).join("")
+      `${i === miens.length && miens.length ? '<span class="am-sep" aria-hidden="true"></span>' : ""}<button type="button" class="puce" data-am="${esc(m.k)}" aria-pressed="${S.includes(m.k)}" title="${esc(m.v)} : ${fmtN(m.c)} valent le coup, ${fmtN(m.r)} rentables, ${fmtN(m.p)} à perte, ${fmtN(m.n)} non chiffrables">${esc(m.v)} <span class="puce-n">${fmtN(vc ? m.c : m.r)}</span></button>`).join("")
       || '<span class="am-etat">Aucune recette à ce niveau.</span>')
       + (S.length ? '<button type="button" class="puce am-a" id="a-tous">Tous les métiers</button>' : "")
       + (cm.mes.length && !estMes ? `<button type="button" class="puce am-a" id="a-mes" title="Revenir à vos métiers mémorisés : ${esc(nomsMes)}">Mes métiers</button>` : "")
@@ -1764,8 +1956,8 @@
        ce n'est pas une recette rentable pour lui. La liste les garde, après les autres (04/12/2026). */
     if (E) {
       $("#a-diff").innerHTML = [1, 2, 3, 4, 5].map((e) => {
-        const l = duMetier.filter((x) => x.et === e && !horsRec(x)), ch = l.filter((x) => x.etat !== "nc").length, re = l.filter((x) => x.etat === "rentable"), g = re.reduce((s, x) => s + (x.gain || 0), 0);
-        return `<button type="button" class="ad-t${l.length ? "" : " vide"}" data-diff="${e}" aria-pressed="${Dsel.has(e)}" title="${esc(diffAide(e))}">${etoilesHtml(e)}<span class="ad-n">${esc(DIFF_LIB[e])}</span><span class="ad-c"><b>${fmtN(re.length)}</b><span> rentable${re.length > 1 ? "s" : ""} sur ${fmtN(ch)}</span></span><span class="ad-g">${re.length ? `${montant(g)} par jour` : NBSP}</span></button>`;
+        const l = duMetier.filter((x) => x.et === e && !horsRec(x)), ch = l.filter((x) => x.etat !== "nc").length, re = l.filter((x) => vc ? x.coup : x.etat === "rentable"), g = re.reduce((s, x) => s + (x.gain || 0), 0);
+        return `<button type="button" class="ad-t${l.length ? "" : " vide"}" data-diff="${e}" aria-pressed="${Dsel.has(e)}" title="${esc(diffAide(e))}">${etoilesHtml(e)}<span class="ad-n">${esc(DIFF_LIB[e])}</span><span class="ad-c"><b>${fmtN(re.length)}</b><span> ${vc ? (re.length > 1 ? "valent le coup" : "vaut le coup") : "rentable" + (re.length > 1 ? "s" : "")} sur ${fmtN(ch)}</span></span><span class="ad-g">${re.length ? `${montant(g)} par jour` : NBSP}</span></button>`;
       }).join("");
       const l0 = duMetier.filter((x) => x.et === 0 && !horsRec(x)), c0 = l0.filter((x) => x.etat !== "nc").length, r0 = l0.filter((x) => x.etat === "rentable").length;
       $("#a-diff-pied").innerHTML = `<span>Difficulté d'obtenir la recette ${aide("etoiles")}</span>`
@@ -1778,17 +1970,17 @@
       if ($("#a-diff-tous")) $("#a-diff-tous").addEventListener("click", () => majHash({ diff: "" }));
     }
     /* État des recettes : les comptes sont ceux de la sélection (métiers, niveau, difficulté), avant le filtre de texte. */
-    const duDiff = Dsel.size ? duMetier.filter((x) => Dsel.has(x.et)) : duMetier, nEtat = (e) => e === "toutes" ? duDiff.length : duDiff.filter((x) => x.etat === e).length;
+    const duDiff = Dsel.size ? duMetier.filter((x) => Dsel.has(x.et)) : duMetier, nEtat = (e) => e === "toutes" ? duDiff.length : e === "coup" ? duDiff.filter((x) => x.coup).length : duDiff.filter((x) => x.etat === e).length;
     if ($("#a-nhors")) $("#a-nhors").textContent = fmtN(Ltout.filter((x) => horsRec(x) && (!nm || (x.niv || 0) <= nm) && gardeM(x.metier)).length);
     $("#a-etat").innerHTML = ETATS.map(([k, v]) => `<option value="${k}"${k === etat ? " selected" : ""}>${v} (${fmtN(nEtat(k))})</option>`).join("");
-    $("#a-etat").addEventListener("change", (e) => majHash({ etat: e.target.value === "rentable" ? "" : e.target.value, tous: "" }));
+    $("#a-etat").addEventListener("change", (e) => majHash({ etat: e.target.value === "coup" ? "" : e.target.value, tous: "" }));
     const nomObjet = (i) => { const o = D.parId.get(i); return o ? o.nom : "objet " + i; };
     /* Une recette : sous le nom, le chemin pour l'apprendre ; ses étoiles aussi quand la liste n'est pas groupée. */
     const ligne = (x) => {
       const hc = horsRec(x) ? " hc" : "";
       const pr = D.parId.get(x.pid), plaf = moment && x.etat !== "nc" && nb(x.revI) && nb(x.plI) && x.revI < x.plI;
-      const chemin = x.note ? `<span class="ch">${groupe ? "" : etoilesHtml(x.et)}${cheminCourt(x.note, x.metier)}</span>` : "";
-      const tete = `<td class="c-objet"><div class="obj"><div><div class="nom-l"><a class="nom ${qcl(pr && pr.qual)}" href="#/recette/${x.spell}">${esc(x.pnom || x.nom)}</a>${etqCamp(campVu(x.camp, x.spell), x.metier, x.lien, campsArt[x.plan])}${etqCampObj(x.pid, true)}${x.note && x.note[1] === "faveur" ? "" : etqFaveur(x.fav)}${etqRecharge(x.rh)}${etqFragile(x)}${plaf ? `<span class="etq-f" title="Le plancher du moment dépasse ${fmtN(doc.plancher_max ?? 1.5, 1)} fois la médiane vendue des 7 jours : la revente retenue est plafonnée à ce niveau">plafonné</span>` : ""}</div><span class="en">${esc(x.nom)}${x.qp !== 1 ? ` · ${fmtN(x.qp, 2)} par fabrication` : ""} · ${esc(metierFr(x.metier))}${x.niv ? " " + fmtN(x.niv) : ""}${etqBis(x.pid, fb)}</span>${chemin}</div></div></td>`;
+      const chemin = x.note ? `<span class="ch">${groupe ? "" : etoilesHtml(x.et)}${cheminCourt(x.note, x.metier)}${x.note[1] === "non_relevee" ? " " + AVJ : ""}</span>` : "";
+      const tete = `<td class="c-objet"><div class="obj"><div><div class="nom-l"><a class="nom ${qcl(pr && pr.qual)}" href="#/recette/${x.spell}">${esc(x.pnom || x.nom)}</a>${etqCamp(campVu(x.camp, x.spell), x.metier, x.lien, campsArt[x.plan])}${etqCampObj(x.pid, true)}${x.note && x.note[1] === "faveur" ? "" : etqFaveur(x.fav)}${etqRecharge(x.rh)}${etqFragile(x)}${plaf ? `<span class="etq-f" title="Le plancher du moment dépasse ${fmtN(doc.plancher_max ?? 1.5, 1)} fois la médiane vendue des 7 jours : la revente retenue est plafonnée à ce niveau">plafonné</span>` : ""}</div><span class="en">${esc(x.nom)}${x.qp !== 1 ? ` · ${fmtN(x.qp, 2)} par fabrication` : ""} · ${esc(metierFr(x.metier))}${x.niv ? " " + fmtN(x.niv) : ""}${etqBis(x.pid, fb)}</span>${chemin}${x.comp.length ? `<button type="button" class="lc-b" data-courses="${x.spell}" aria-expanded="false">composants</button>` : ""}</div></div></td>`;
       const demande = x.vj > 0 ? `<div class="dem"><b>${fmtQ(x.vj)}</b><span>${NBSP}par jour</span></div>${jauge(x.taux)}` : `<span class="nd">${VIDE}</span>`;
       if (x.etat === "nc") {
         const raison = x.raison === "composant" ? `composant sans prix : ${x.manque.map(nomObjet).join(", ")}` : RAISONS[x.raison] || "non chiffrable";
@@ -1807,13 +1999,24 @@
       return `<tr data-lien="#/recette/${x.spell}" class="${x.marge < 0 ? "negatif" : ""}${hc}">${tete}
         <td class="c-a"><div class="cr" title="Composants d'une fabrication, au prix du jour"><span class="cr-l">Coût</span><span class="cr-b"><i class="cr-c" style="width:${lc}%"></i></span><span class="cr-v">${pieces(x.cout)}</span></div>
           <div class="cr" title="${esc(brut)}"><span class="cr-l">Revente</span><span class="cr-b"><i class="cr-r${x.marge < 0 ? " perte" : ""}" style="width:${lr}%"></i></span><span class="cr-v">${pieces(x.net)}</span></div></td>
-        <td class="c-b num" data-m="marge">${pieces(x.marge)}<span class="renta">${variation(x.renta, null, "Rentabilité : marge nette rapportée au coût de fabrication")}</span></td>
+        <td class="c-tete num" data-m="marge">${pieces(x.marge)}<span class="renta">${variation(x.renta, null, "Rentabilité : marge nette rapportée au coût de fabrication")}</span></td>
         <td class="c-c">${demande}</td>
-        <td class="c-tete num">${x.rh === 0 ? '<span class="nd">non chiffré</span><span class="sec">durée de recharge à relever</span>' : `${montant(x.gain)}<span class="u">${NBSP}/j</span>`}${x.rh === 0 ? "" : x.rh >= 20 ? `<span class="sec">${cadenceRecharge(x.rh)}</span>` : nb(x.ecoul) ? `<span class="sec">pour ${fmtN(x.ecoul, 1)} pièces</span>` : ""}</td></tr>`;
+        <td class="c-b num" data-m="gain">${x.rh === 0 ? '<span class="nd">non chiffré</span><span class="sec">durée de recharge à relever</span>' : `${montant(x.gain)}<span class="u">${NBSP}/j</span>`}${x.rh === 0 ? "" : x.rh >= 20 ? `<span class="sec">${cadenceRecharge(x.rh)}</span>` : nb(x.ecoul) ? `<span class="sec">pour ${fmtN(x.ecoul, 1)} pièces</span>` : ""}</td></tr>`;
     };
+    /* La liste de courses d'une recette, dépliée sous sa ligne : ce qu'il faut pour une fabrication, au prix du jour. */
+    const courses = (x) => `<tr class="lc"><td colspan="5"><ul class="lc-l">${x.comp.map(([i, q, pu, src]) => `<li><span class="lc-q">${fmtN(q, 2)}${NBSP}×</span><span class="lc-n">${D.parId.has(i) ? `<a href="#/objet/${i}">${esc(nomObjet(i))}</a>` : esc(nomObjet(i))}${pu != null ? `<span class="sec">${prixTexte(pu)} l'unité, ${src === "marchand" ? "au marchand" : "à l'hôtel des ventes"}</span>` : ""}</span><span class="lc-p">${pu != null ? pieces(Math.round(pu * q)) : '<span class="nd">pas de prix</span>'}</span></li>`).join("")}</ul>
+      <p class="lc-t">Une fabrication : <b>${nb(x.cout) ? prixTexte(x.cout) : "coût incomplet"}</b> de composants${x.qp !== 1 ? `, pour ${fmtN(x.qp, 2)} pièces` : ""}. <a href="#/recette/${x.spell}">La recette en détail</a></p></td></tr>`;
+    const parSpell = new Map(Ltout.map((x) => [String(x.spell), x]));
+    $("#a-corps").addEventListener("click", (e) => {
+      const b = e.target.closest && e.target.closest("[data-courses]");
+      if (!b) return;
+      const tr = b.closest("tr"), suite = tr.nextElementSibling, ouvert = suite && suite.classList.contains("lc");
+      if (ouvert) suite.remove(); else { const x = parSpell.get(b.dataset.courses); if (x) tr.insertAdjacentHTML("afterend", courses(x)); }
+      b.setAttribute("aria-expanded", String(!ouvert));
+    });
     const rendre = () => {
       const fq = norm(filtre.trim());
-      const sel = duDiff.filter((x) => (etat === "toutes" || x.etat === etat) && (!fq || x.k.includes(fq)));
+      const sel = duDiff.filter((x) => (etat === "toutes" || (vc ? x.coup : x.etat === etat)) && (!fq || x.k.includes(fq)));
       const total = sel.length, nHors = sel.filter((x) => horsRec(x)).length;
       let html = "", reste = 0, montrees = 0;
       if (groupe) {
@@ -1832,7 +2035,9 @@
         sel.sort((a, b) => (Number(!!horsRec(a)) - Number(!!horsRec(b))) || cmp(a, b)); montrees = Math.min(total, limite); reste = total - montrees;
         html = sel.slice(0, limite).map(ligne).join("");
       }
-      $("#a-corps").innerHTML = html || ligneRien("Aucune recette ne correspond.");
+      /* Rien ne vaut le coup : le dire, et ouvrir la liste des recettes simplement rentables. */
+      $("#a-corps").innerHTML = html || (vc && !fq ? `<tr><td colspan="5" class="rien">Rien ne vaut le coup ici aujourd'hui (au moins ${fmtN(100 * COUP.marge)}${NBSP}% de marge et ${prixTexte(COUP.gain)} par jour). <button type="button" class="lien-b" id="a-rentables">Voir les recettes rentables</button></td></tr>` : ligneRien("Aucune recette ne correspond."));
+      if ($("#a-rentables")) $("#a-rentables").addEventListener("click", () => majHash({ etat: "rentable", tous: "" }));
       $("#a-corps").querySelectorAll("[data-voir]").forEach((b) => b.addEventListener("click", () => { arDefile = true; majHash({ diff: b.dataset.voir }); }));
       $("#a-compte").textContent = (S.length ? (S.length > 3 ? `${fmtN(S.length)} métiers` : S.map(metierFr).sort((a, b) => a.localeCompare(b, "fr")).join(", ")) + " : " : "") + (montrees < total ? `${fmtN(montrees)} affichées sur ${fmtN(total)} recettes` : `${fmtN(total)} recette${total > 1 ? "s" : ""}`)
         + (nHors ? `, dont ${fmtN(nHors)} grisée${nHors > 1 ? "s" : ""} : plan ou produit réservé à ${CAMPS_DE[autreCamp]}` : "");
@@ -1921,35 +2126,47 @@
   // -------------------------------------------------------------------------- farm
   async function vueFarm(p, vivant) {
     const vue = $("#vue");
-    titre("Farm");
-    vue.innerHTML = '<div class="titre-page"><h1>Ce qui vaut la peine d\'être farmé</h1></div><p class="attente">Chargement…</p>';
+    titre("Ce que je ramasse");
+    vue.innerHTML = '<div class="titre-page"><h1>Ce qui se ramasse</h1></div><p class="attente">Chargement…</p>';
     const doc = await charger("data/farm.json");
     if (!vivant()) return;
     const L = tab(doc.colonnes, doc.lignes).map((r) => ({ o: D.parId.get(r.id), type: r.type, metier: r.metier != null ? String(r.metier) : "", noeud: r.niveau_noeud, vj: r.vendus_j || 0, mv7: r.med_vendu_7j, pl: r.plancher, niv: r.niveau, taux: r.taux ?? null,
       nette: r.valeur_nette ?? Math.round((r.med_vendu_7j || 0) * 0.95), gain: r.gain_j ?? 0 })).filter((x) => x.o);
     const classes = [...new Set(L.map((x) => x.o.classe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")), sx = doc.seuils || {};
     const type = p.get("type") || "", classe = p.get("classe") || "";
-    const TR = [["valeur", "Valeur de l'unité"], ["gain", "Gain possible par jour"], ["vj", "Unités par jour"], ["taux", "Écoulement"], ["niv", "Niveau"]];
+    const TR = [["valeur", "Valeur de l'unité"], ["gain", "Gain possible par jour"], ["vj", "Unités par jour"], ["taux", "Part vendue"], ["niv", "Niveau"]];
     const tri = TR.some(([k]) => k === p.get("tri")) ? p.get("tri") : "valeur";
     /* le filtre de métier ne vaut que pour la récolte : il est neutralisé quand une autre source est choisie */
     const metierActif = !type || type === "recolte", cm = choixMetier(metierActif ? (p.get("metier") || "") : "tous", new Set(L.filter((x) => x.type === "recolte").map((x) => x.metier)));
     AIDES.farm[1] = `Ce que vous touchez pour chaque objet récolté, dépecé, pêché ou ramassé, net de la commission de l'hôtel des ventes, sur les 7 derniers jours. Seuls figurent les objets qui se vendent vraiment : au moins ${prixTexte(sx.valeur_min ?? 300)} l'unité, ${fmtN(sx.ventes_jour_min ?? 2)} ventes par jour et ${fmtN(100 * (sx.taux_min ?? 0.2))} % de ce qui est posté qui part. Gain possible par jour : ce qu'un vendeur peut en tirer chaque jour sans casser le prix (${fmtN(doc.plafond_jour ?? 20)} pièces, ou ${fmtN(100 * (doc.part_marche ?? 0.1))} % du marché s'il est plus grand). La chaîne ne connaît ni les zones ni les taux de butin : le lien Wowhead dit où et combien.`;
+    /* Le profil (05/12/2026) : par défaut, ce que le lecteur ramasse avec ses métiers (pêche comprise), à son niveau
+       quand il l'a indiqué. Les filtres sont repliés : la liste vient tout de suite. */
+    const mesRam = mesMetiers.filter((m) => RAMASSE.includes(m)), parMoi = cm.choix === "mes";
+    /* Le niveau requis n'est relevé que pour les filons et les plantes : le dépeçage et la pêche n'en ont pas dans
+       farm.json. La case ne s'affiche que si elle filtre quelque chose, et la page dit ce qu'elle ne sait pas filtrer. */
+    const sansNiv = mesRam.filter((m) => !L.some((x) => x.metier === m && nb(x.noeud))), filtrables = mesRam.filter((m) => !sansNiv.includes(m));
+    const aNiveau = filtrables.some((m) => niveauDe(m) != null), moi = aNiveau && p.get("moi") !== "0";
+    const nivOk = (x) => { const n = niveauDe(x.metier); return n == null || !nb(x.noeud) || x.noeud <= n; };
+    const noteNiv = parMoi && sansNiv.length ? `<span class="coche-note">${esc(sansNiv.map(metierFr).sort((a, b) => a.localeCompare(b, "fr")).join(", "))} : niveau requis non relevé, tout est montré.</span>` : "";
+    const nFiltres = [type, classe, cm.choix !== (cm.mes.length ? "mes" : ""), tri !== "valeur"].filter(Boolean).length;
+    const nomsRam = mesRam.map(metierFr).sort((a, b) => a.localeCompare(b, "fr")).join(", ");
     vue.innerHTML = `
-      <div class="titre-page"><h1>Ce qui vaut la peine d'être farmé</h1>${aide("farm")}<p class="sous">Ce que rapporte chaque objet ramassé, sur 7 jours</p></div>
-      <div class="barre">
+      <div class="titre-page"><h1>${parMoi ? "Ce que je ramasse" : "Ce qui se ramasse"}</h1>${aide("farm")}<p class="sous">${parMoi ? `${esc(nomsRam)} : ce` : "Ce"} que rapporte chaque objet, net de la commission, sur 7 jours</p></div>
+      <div class="coches">${aNiveau ? `<label class="coche"><input type="checkbox" id="r-moi"${moi ? " checked" : ""}> À mon niveau${filtrables.length < mesRam.length ? ` (${esc(filtrables.filter((m) => niveauDe(m) != null).map(metierFr).join(", "))})` : ""}</label>` : !mesRam.length ? '<a class="lien-p" href="#/profil">Indiquer mes métiers</a>' : filtrables.length ? '<a class="lien-p" href="#/profil">Indiquer mes niveaux</a>' : ""}${noteNiv}</div>
+      ${pli("r-filtres", `<b>Filtrer et trier</b>${nFiltres ? `<span class="pli-n">${fmtN(nFiltres)}</span>` : ""}<span class="compte" id="r-compte" role="status"></span>`, `<div class="barre">
         <label class="champ"><span>Source</span><select id="r-type"><option value="">Toutes</option>${Object.entries(TYPES_FARM).map(([k, v]) => `<option value="${k}"${k === type ? " selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="champ"><span>Métier de récolte</span><select id="r-metier"${metierActif ? "" : " disabled"}>${optionsMetier([["182", "Herboristerie"], ["186", "Minage"], ["393", "Dépeçage"]], cm)}</select></label>
         <label class="champ"><span>Classe</span><select id="r-classe"><option value="">Toutes</option>${classes.map((x) => `<option value="${esc(x)}"${x === classe ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
         <label class="champ"><span>Tri</span><select id="r-tri">${TR.map(([k, v]) => `<option value="${k}"${k === tri ? " selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="champ large"><span>Filtrer</span><input type="search" id="r-q" value="${esc(p.get("q") || "")}" placeholder="nom français ou anglais"></label>
-        <span class="compte" id="r-compte" role="status"></span>
-      </div>
-      <div class="liste-cadre"><table class="liste">${entetes([{ t: "Objet" }, { t: "Valeur nette", num: true, tri: "valeur" }, { t: "Vendus par jour", num: true, tri: "vj" }, { t: "Écoulement", tri: "taux", aide: "ecoulement" }, { t: "Gain possible par jour", num: true, tri: "gain" }], tri)}<tbody id="r-corps"></tbody></table></div>
+      </div>`, !!p.get("q"))}
+      <div class="liste-cadre"><table class="liste">${entetes([{ t: "Objet" }, { t: "Valeur nette", num: true, tri: "valeur" }, { t: "Vendus par jour", num: true, tri: "vj" }, { t: "Part vendue", tri: "taux", aide: "ecoulement" }, { t: "Gain possible par jour", num: true, tri: "gain" }], tri)}<tbody id="r-corps"></tbody></table></div>
       <div class="centre" id="r-plus"></div>`;
     $("#r-type").addEventListener("change", (e) => majHash({ type: e.target.value, metier: !e.target.value || e.target.value === "recolte" ? p.get("metier") : "" }));
     $("#r-metier").addEventListener("change", (e) => { const v = e.target.value; majHash({ metier: v === "mes" ? "" : v, type: v && v !== "mes" && v !== "tous" ? "recolte" : type }); });
     $("#r-classe").addEventListener("change", (e) => majHash({ classe: e.target.value }));
     $("#r-tri").addEventListener("change", (e) => majHash({ tri: e.target.value }));
+    if ($("#r-moi")) $("#r-moi").addEventListener("change", (e) => majHash({ moi: e.target.checked ? "" : "0" }));
     D.surTri = (t) => majHash({ tri: t });
     let filtre = p.get("q") || "", limite = 200;
     const sourceTexte = (x) => x.type === "recolte" ? `${metierFr(x.metier)}${x.noeud ? ` ${x.noeud}` : ""}` : x.type === "peche" ? "Pêche" : (TYPES_FARM[x.type] || "");
@@ -1957,12 +2174,12 @@
       taux: (a, b) => ((b.taux ?? -1) - (a.taux ?? -1)) || (b.nette - a.nette), niv: (a, b) => ((b.niv || 0) - (a.niv || 0)) || (b.nette - a.nette) }[tri];
     const rendre = () => {
       const fq = norm(filtre.trim());
-      let sel = L.filter((x) => (!type || x.type === type) && (!cm.choix || (x.type === "recolte" && cm.garde(x.metier))) && (!classe || x.o.classe === classe) && (!fq || x.o.k.includes(fq)));
+      let sel = L.filter((x) => (!type || x.type === type) && (!cm.choix || (x.type === "recolte" && cm.garde(x.metier)) || (parMoi && x.type === "peche" && mesMetiers.includes("356"))) && (!moi || nivOk(x)) && (!classe || x.o.classe === classe) && (!fq || x.o.k.includes(fq)));
       sel.sort(cmp);
       const total = sel.length; sel = sel.slice(0, limite);
       $("#r-corps").innerHTML = sel.map((x) => `<tr data-lien="#/objet/${x.o.id}">
         <td class="c-objet"><div class="obj">${boutonEpingle(x.o)}${blocNom(x.o, `${esc([x.o.en, sourceTexte(x)].filter(Boolean).join(" · "))}${nb(x.niv) ? ` · objet de niveau ${x.niv}` : ""} · <a href="${WH(x.o.id)}" target="_blank" rel="noopener">Wowhead ↗</a>`)}</div></td>
-        <td class="c-tete num">${pieces(x.nette)}${nb(x.pl) ? `<span class="sec">plancher ${pieces(x.pl)}</span>` : ""}</td>
+        <td class="c-tete num">${pieces(x.nette)}${nb(x.pl) ? `<span class="sec">moins cher en vente ${pieces(x.pl)}</span>` : ""}</td>
         <td class="c-b num"><b>${fmtQ(x.vj)}</b><span class="u">${NBSP}/j</span></td>
         <td class="c-c">${jauge(x.taux)}</td>
         <td class="c-a num" data-m="gain">${montant(x.gain)}<span class="u">${NBSP}/j</span></td></tr>`).join("") || ligneRien("Rien ne correspond.");
@@ -2042,7 +2259,7 @@
       </div>
       <div id="f-corps"></div>
       <section class="appr fv-certifs" id="fv-certifs" aria-label="Certifications de métier"><h2>Certifications de métier</h2><ul class="appr-l">${certifs.map((c) => `<li><span class="appr-t">${esc(c.metier != null ? metierFr(c.metier) : "")}</span><span>${lienExt(WH(c.objet), c.nom)}, <b>${fmtN(c.faveur)}</b>${NBSP}Faveur${nb(c.or) ? ` <span class="nd">(soit environ ${esc(prixTexte(c.or))})</span>` : ""}, chez ${marchandsTxt(c.marchands)}.</span></li>`).join("")}</ul>
-        <p class="petit">Jamais vues à cet hôtel des ventes. Ni l'export SkillUp ni le relevé de Wowhead Forever ne disent à quoi elles servent : usage à vérifier en jeu. Aucune pour la Cuisine.</p></section>
+        <p class="petit">Jamais vues à cet hôtel des ventes. Ni l'export SkillUp ni le relevé de Wowhead Forever ne disent à quoi elles servent. Aucune pour la Cuisine. ${AVJ}</p></section>
       <div class="g-tete fv-tete"><h2>Les autres monnaies</h2><span class="fv-n">ce que d'autres marchands vendent hors pièces</span></div>
       <div id="f-autres"></div>`;
     $("#f-tri").addEventListener("change", (e) => majHash({ tri: e.target.value === "gain" ? "" : e.target.value }));
@@ -2167,14 +2384,11 @@
   // -------------------------------------------------------- mes objets, mes métiers
   function vueMesObjets() {
     titre("Mes objets");
-    const metiers = Object.entries(D.meta.metiers || {}).map(([k, v]) => [k, v.fr]).sort((a, b) => a[1].localeCompare(b[1], "fr"));
     const rendre = () => {
       const xs = epingles.map((i) => D.parId.get(i)).filter(Boolean);
       $("#vue").innerHTML = `<div class="titre-page"><h1>Mes objets</h1>${aide("mes")}<p class="sous">${xs.length ? `${fmtN(xs.length)} objet${xs.length > 1 ? "s" : ""} épinglé${xs.length > 1 ? "s" : ""}, chiffres des 7 derniers jours` : ""}</p></div>
         ${tableIndex(xs, "Aucun objet épinglé. Touchez l'étoile d'un objet, dans une liste ou sur sa fiche, pour le retrouver ici.")}
-        <section class="carte" style="margin-top:18px" aria-labelledby="t-metiers"><div class="carte-tete"><h2 id="t-metiers">Mes métiers</h2>${aide("metiers")}</div>
-          <p class="carte-sous">Ils préremplissent le filtre de métier d'Artisanat et de Farm</p>
-          <div class="puces" role="group" aria-label="Mes métiers">${metiers.map(([k, v]) => `<button type="button" class="puce" data-metier="${esc(k)}" aria-pressed="${mesMetiers.includes(k)}">${esc(v)}</button>`).join("")}</div></section>`;
+        <p class="mn-marche">Métiers, niveaux, camp et remise chez les marchands : <a href="#/profil">Mon profil</a>${mesMetiers.length ? ` (${esc(mesMetiers.map(metierFr).join(", "))})` : ""}</p>`;
       majEpingles();
     };
     rendre();
@@ -2195,9 +2409,28 @@
     };
     const sec = (cle) => { const [t, x] = AIDES[cle]; return `<section id="m-${cle}"><h2>${esc(t)}</h2><p>${esc(cle === "farm" ? FARM_BASE : x)}</p>${extra[cle] ? `<p>${esc(extra[cle])}</p>` : ""}</section>`; };
     const groupe = (t, cles) => `<h3>${t}</h3>${cles.map(sec).join("")}`;
+    /* Lexique (lot 5, 05/12/2026) : les mots du site en regard de ceux de la chaîne de collecte, de l'addon et des
+       signaux. Le premier niveau du site parle comme le joueur ; le détail et les notes gardent les termes de la chaîne. */
+    const LEX = [
+      ["Prix vendu", "médiane vendue", "La moitié des unités vendues sont parties à ce prix ou moins. Sur une fiche, c'est celui des 7 derniers jours."],
+      ["Le moins cher en vente", "plancher", "L'annonce la moins chère, en médiane sur les relevés du jour."],
+      ["Part vendue", "écoulement", "Unités vendues pour 100 déposées : « 60 % de ce qui est posté se vend ». Au-dessus de 100 %, il s'en vend plus qu'il ne s'en poste et le stock se vide."],
+      ["Heures de stock", "couverture", "Ce qui reste en vente en fin de journée, rapporté au rythme des ventes."],
+      ["Prix auquel poster", "prix conseillé", "Le prix calculé par la chaîne de collecte d'après les annonces en vente et les ventes des 7 jours, avec sa durée d'annonce et son délai de vente."],
+      ["Ce qui va monter, ça se tend", "tension", "Quatre conditions lues sur la dernière journée complète : peu de stock, une part vendue qui tient, un stock qui fond, le moins cher en vente au-dessus du prix vendu."],
+      ["Vaut le coup", "", `Une recette rentable au prix vendu des 7 jours, qui laisse au moins ${fmtN(100 * COUP.marge)}${NBSP}% de son coût et permet à un vendeur d'en tirer au moins ${prixCourt(COUP.gain)} par jour.`],
+      ["Marge fragile", "", "Rentable au prix vendu des 7 jours, à perte au moins cher en vente du moment."],
+      ["Opération étrange", "anomalie", "Une annonce partie à un prix sans rapport avec le marché, le plus souvent retirée par son vendeur : elle est écartée du compte des ventes."],
+      ["Journée complète", "", "Une journée close dont la collecte est entière. La journée en cours et les journées de collecte incomplète sont écartées des comparaisons."],
+      ["À vérifier en jeu", "", "Une donnée relevée hors du jeu, sur Wowhead ou dans un addon, que personne n'a encore confirmée en jeu."],
+    ];
+    const lexique = `<h3>Lexique</h3><section id="m-lexique"><p>Les mots du site, suivis en petit de ceux de la chaîne de collecte, de l'addon et des signaux quand ils diffèrent.</p>
+      <dl class="lexique">${LEX.map(([mot, chaine, def]) => `<div><dt>${esc(mot)}${chaine ? `<small>${esc(chaine)}</small>` : ""}</dt><dd>${esc(def)}</dd></div>`).join("")}</dl></section>`;
     $("#vue").innerHTML = `<div class="titre-page"><h1>Méthode et sources</h1></div><div class="methode">
+      ${lexique}
       ${groupe("Les mesures", ["ventes", "anomalies", "mediane", "plancher", "ecoulement", "stock", "courbe", "tendance", "soutenu"])}
-      ${groupe("L'accueil", ["or", "h24", "annonces", "suivis", "monte", "manque"])}
+      ${groupe("L'accueil", ["aVendre", "aFabriquer"])}
+      ${groupe("Le marché", ["or", "h24", "annonces", "suivis", "monte", "manque"])}
       ${groupe("La fiche d'un objet", ["verdict", "conseil", "pv", "tension", "tension_bilan", "fourchette", "profondeur", "heures", "paliers", "recettes"])}
       ${D.bis ? groupe("L'équipement", ["bis"]) : ""}
       ${groupe("Artisanat et farm", ["artisanat", "marge", ...(D.etoiles ? ["etoiles"] : []), "apprendre", "camp", "faveur", "farm"])}
@@ -2282,23 +2515,47 @@
   }
 
   // ------------------------------------------------------------------------ routage
+  /* Cinq onglets par intention (05/12/2026) : chaque page appartient à un onglet de la barre, et les onglets qui
+     réunissent plusieurs pages les montrent dans une rangée de sous-rubriques, sous l'en-tête. Les adresses n'ont pas
+     changé : #/farm, #/classement, #/faveur, #/anomalies et les autres mènent aux mêmes pages qu'avant. */
+  const ONGLET = { accueil: "accueil", farm: "vendre", "mes-objets": "vendre", classement: "vendre", objet: "vendre", recherche: "vendre",
+    artisanat: "fabriquer", recette: "fabriquer", faveur: "fabriquer", tension: "tension", profil: "profil", marche: "profil", anomalies: "profil", methode: "profil" };
+  const SOUS = {
+    vendre: [["farm", "#/farm", "Ce que je ramasse"], ["mes-objets", "#/mes-objets", "Mes objets"], ["classement", "#/classement", "Tout"]],
+    fabriquer: [["artisanat", "#/artisanat", "Recettes"], ["faveur", "#/faveur", "Plans en Faveur"]],
+    profil: [["profil", "#/profil", "Profil"],["marche", "#/marche", "Le marché"], ["anomalies", "#/anomalies", "Anomalies"], ["methode", "#/methode", "Méthode"]],
+  };
+  function majSous(vue) {
+    const el = $("#sous"), liens = SOUS[ONGLET[vue]] || [];
+    if (!el) return;
+    /* la fiche d'un objet, une recette et les résultats d'une recherche portent leur propre lien de retour */
+    if (!liens.some(([k]) => k === vue)) { el.hidden = true; el.innerHTML = ""; return; }
+    el.innerHTML = liens.map(([k, h, t]) => `<a href="${h}"${k === vue ? ' class="actif" aria-current="page"' : ""}>${t}</a>`).join("");
+    el.hidden = false;
+    const actif = el.querySelector(".actif");
+    if (actif && el.scrollWidth > el.clientWidth) el.scrollLeft = Math.max(0, actif.offsetLeft - 16);
+  }
   let cheminCourant = null;
   async function router() {
     const brut = location.hash.replace(/^#/, "") || "/accueil";
     const [chemin, qs] = brut.split("?"), p = new URLSearchParams(qs || ""), parts = chemin.split("/").filter(Boolean);
-    const connues = ["accueil", "marche", "classement", "objet", "artisanat", "recette", "faveur", "farm", "recherche", "mes-objets", "methode", "tension", "anomalies"];
+    const connues = ["accueil", "marche", "classement", "objet", "artisanat", "recette", "faveur", "farm", "recherche", "mes-objets", "profil", "methode", "tension", "anomalies"];
     const vue = connues.includes(parts[0]) ? parts[0] : "accueil";
-    const groupe = { objet: "classement", recherche: "classement", recette: "artisanat", marche: "accueil" }[vue] || vue;
+    const groupe = ONGLET[vue] || "accueil";
     $$(".nav a").forEach((a) => { const on = a.dataset.vue === groupe; a.classList.toggle("actif", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    majSous(vue);
     const focusId = document.activeElement && document.activeElement.id, change = chemin !== cheminCourant;
     cheminCourant = chemin;
     /* Le texte cherché ne reste dans le champ que sur la page de ses résultats (05/12/2026). */
     if (change && vue !== "recherche" && focusId !== "q") { const champ = $("#q"); if (champ && champ.value) champ.value = ""; }
+    if (change) plis.clear();
     D.graphiques = []; D.surTri = null; D.rafraichir = null;
     fermerAide(); info.hidden = true;
     if (change) window.scrollTo(0, 0);
     const jeton = ++D.jeton, vivant = () => jeton === D.jeton;
     try {
+      if (VUES_COURBES.includes(vue) && !D.courbesLues) { $("#vue").innerHTML = '<p class="attente">Chargement…</p>'; await avecCourbes(); }
+      if (!vivant()) return;
       if (vue === "objet") await vueObjet(Number(parts[1]), p, vivant);
       else if (vue === "classement") await vueClassement(p, vivant);
       else if (vue === "artisanat") await vueArtisanat(p, vivant);
@@ -2309,9 +2566,10 @@
       else if (vue === "farm") await vueFarm(p, vivant);
       else if (vue === "recherche") vueRecherche(p.get("q") || "");
       else if (vue === "mes-objets") vueMesObjets();
+      else if (vue === "profil") vueProfil();
       else if (vue === "methode") await vueMethode(vivant);
       else if (vue === "marche") vueMarche();
-      else vueAccueil();
+      else await vueAccueil(vivant);
     } catch (e) {
       if (vivant()) $("#vue").innerHTML = `<div class="titre-page"><h1>Erreur</h1></div><p class="attente">${esc(e.message || e)}</p>`;
     }
@@ -2321,14 +2579,13 @@
   }
   async function demarrer() {
     try {
-      const [meta, index, courbes, bis, camps, etoiles] = await Promise.all([charger("data/meta.json"), charger("data/objets.json"), chargerFacultatif("data/courbes.json"), chargerFacultatif("data/bis.json"), chargerFacultatif("data/camps.json"), chargerFacultatif("data/etoiles.json")]);
+      const [meta, index, bis, camps, etoiles] = await Promise.all([charger("data/meta.json"), charger("data/objets.json"), chargerFacultatif("data/bis.json"), chargerFacultatif("data/camps.json"), chargerFacultatif("data/etoiles.json")]);
       D.meta = meta;
       D.bis = bisLu(bis);
       D.campObj = campObjLu(camps);
       D.etoiles = etoilesLu(etoiles);
       D.index = tab(index.colonnes, index.lignes).map(objetDe);
       D.parId = new Map(D.index.map((o) => [o.id, o]));
-      D.courbes = courbes && Array.isArray(courbes.jours) && courbes.jours.length >= 2 && courbes.lignes && typeof courbes.lignes === "object" ? courbes : null;
     } catch (e) {
       $("#vue").innerHTML = `<div class="titre-page"><h1>Données indisponibles</h1></div><p class="attente">${esc(e.message || e)}</p>`;
       return;

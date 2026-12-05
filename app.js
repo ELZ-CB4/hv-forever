@@ -2420,7 +2420,7 @@
       ["Ce qui va monter, ça se tend", "tension", "Quatre conditions lues sur la dernière journée complète : peu de stock, une part vendue qui tient, un stock qui fond, le moins cher en vente au-dessus du prix vendu."],
       ["Vaut le coup", "", `Une recette rentable au prix vendu des 7 jours, qui laisse au moins ${fmtN(100 * COUP.marge)}${NBSP}% de son coût et permet à un vendeur d'en tirer au moins ${prixCourt(COUP.gain)} par jour.`],
       ["Marge fragile", "", "Rentable au prix vendu des 7 jours, à perte au moins cher en vente du moment."],
-      ["Opération étrange", "anomalie", "Une annonce partie à un prix sans rapport avec le marché, le plus souvent retirée par son vendeur : elle est écartée du compte des ventes."],
+      ["Opération étrange", "anomalie", "Une annonce partie à un prix sans rapport avec le marché, le plus souvent retirée par son vendeur. Le garde-fou ou la règle des retraits l'écarte du compte des ventes ; quand elle reste comptée, la page Anomalies la donne à regarder."],
       ["Journée complète", "", "Une journée close dont la collecte est entière. La journée en cours et les journées de collecte incomplète sont écartées des comparaisons."],
       ["À vérifier en jeu", "", "Une donnée relevée hors du jeu, sur Wowhead ou dans un addon, que personne n'a encore confirmée en jeu."],
     ];

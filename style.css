@@ -919,3 +919,10 @@ details.pli-k { padding: 0; margin: 0 0 10px; }
   .lexique > div { grid-template-columns: minmax(0, 1fr); }
   .lexique dt small { display: inline; margin-left: 6px; }
 }
+/* Lot 6 (05/12/2026) : mémoire de la recherche. Champ vide, le panneau montre les dix dernières recherches puis les favoris. */
+#suggestions { max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; }
+#suggestions .sug-t { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
+#suggestions .sug-t button { display: inline-block; width: auto; margin: -3px -8px -3px 0; padding: 3px 8px; border: 0; border-radius: 6px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--info); }
+#suggestions .sug-q .nom { display: inline-flex; align-items: center; gap: 7px; color: var(--fg); overflow-wrap: anywhere; }
+#suggestions .sug-q svg { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--fg-3); stroke-width: 1.6; stroke-linecap: round; }
+#suggestions .sug-tout { justify-content: center; color: var(--info); font-size: 13px; }

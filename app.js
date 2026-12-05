@@ -442,6 +442,7 @@
     const p = Math.round(100 * t);
     return `<div class="ecoul" title="${p} unités vendues pour 100 déposées"><span class="jauge"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span><b>${p}${NBSP}%</b></div>`;
   }
+  const LOUPE = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3 14 14"/></svg>';
   const ETOILE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6l2.3 4.7 5.2.8-3.8 3.6.9 5.2L10 14.4l-4.6 2.5.9-5.2L2.5 8.1l5.2-.8z"/></svg>';
   /* Mini-courbe : une ligne, point final marqué. Les valeurs nulles sont sautées. */
   function mini(vals, o = {}) {
@@ -474,7 +475,7 @@
     monte: ["Ce qui monte, ce qui baisse", "Variation du prix médian vendu entre le début et la fin de la mini-courbe. Seuls les objets aux ventes soutenues sont classés : 150 unités et 300 pièces d'or par jour au moins, munitions exclues. Une baisse marquée sur un objet qui se vend beaucoup signale souvent une offre qui arrive en masse."],
     monteJ: ["Ce qui monte, ce qui baisse", "Médiane vendue du dernier jour comparée à la médiane vendue des 7 derniers jours. Seuls les objets aux ventes soutenues sont classés : 150 unités et 300 pièces d'or par jour au moins, munitions exclues."],
     manque: ["Ce qui manque", "Les objets aux ventes soutenues qui ont le moins d'heures de stock, sous 6 heures. Un objet affiché à 0 h alors qu'il lui reste du stock en vente est ignoré : c'est un artefact de mesure, pas une pénurie."],
-    mes: ["Mes objets", "Les objets que vous épinglez avec l'étoile, depuis une liste ou une fiche. Ils sont enregistrés dans ce navigateur seulement : rien n'est envoyé, et un autre appareil aura sa propre liste."],
+    mes: ["Favoris", "Les objets que vous marquez de l'étoile, depuis une liste ou une fiche. Ils s'affichent aussi sous le champ de recherche dès que vous le touchez, après vos dix dernières recherches. Tout est enregistré dans ce navigateur seulement : rien n'est envoyé, et un autre appareil aura sa propre liste."],
     metiers: ["Mes métiers", "Vos métiers règlent l'accueil (ce que vous ramassez, ce que vous savez fabriquer) et préremplissent le filtre de métier d'Artisanat et de Farm. Avec un niveau, l'accueil ne garde que les recettes et les filons à votre portée ; sans niveau, rien n'est filtré. Le choix reste dans ce navigateur : rien n'est envoyé."],
     aVendre: ["À vendre", "Ce que vous ramassez avec vos métiers de récolte, dépeçage et pêche compris, classé par gain possible par jour, deux objets par métier ; sans métier de ramassage au profil, le meilleur de tout ce qui se ramasse. En grand, le prix conseillé par la chaîne de collecte, celui de la fiche de l'objet ; la pastille dit en combien de temps il part à ce prix, la ligne du dessous pour combien d'heures poster et à quelles heures les ventes sont les plus fortes. Sans conseil, le prix vendu des 7 jours."],
     aFabriquer: ["À fabriquer", "La meilleure recette de chacun de vos métiers de fabrication, par gain possible par jour. Une recette n'est retenue que si elle vaut le coup : rentable au prix vendu des 7 jours, une fabrication laisse au moins 10 % de son coût, et un vendeur peut en tirer au moins 5 pièces d'or par jour. Avec un niveau au profil, les recettes au-dessus de ce niveau sont écartées, comme celles réservées à l'autre camp. En grand, ce que laisse une fabrication, commission déduite, votre remise chez les marchands comptée. « Marge fragile » : rentable au prix vendu des 7 jours, à perte au moins cher en vente du moment."],
@@ -508,12 +509,22 @@
   const aide = (cle, label) => `<button type="button" class="aide" data-aide="${cle}" aria-expanded="false" aria-label="${esc(label || "Comment c'est calculé : " + (AIDES[cle] || [""])[0])}">?</button>`;
 
   // ------------------------------------------------------- stockage du navigateur
-  /* Épingles (hv-epingles) et métiers (hv-metiers) : rien ne sort du navigateur. */
+  /* Favoris (hv-epingles, la clé garde son nom d'origine), métiers (hv-metiers) et dix dernières recherches
+     (hv-recherches) : rien ne sort du navigateur. */
   const boite = {
     lire(cle) { try { const v = JSON.parse(localStorage.getItem(cle)); return Array.isArray(v) ? v : []; } catch (e) { return []; } },
     ecrire(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
   };
   let epingles = boite.lire("hv-epingles").map(Number).filter(Number.isFinite);
+  /* Mémoire de la recherche (hv-recherches, 05/12/2026, demande d'Emmanuel) : les dix dernières, la plus récente
+     d'abord. Un nombre est un objet ouvert depuis la recherche, un texte une recherche validée par Entrée. */
+  const MEM_MAX = 10, FAV_SUG = 8;
+  let recherches = boite.lire("hv-recherches").filter((x) => (typeof x === "number" && Number.isFinite(x)) || (typeof x === "string" && x.trim().length >= 2 && x.length <= 60)).slice(0, MEM_MAX);
+  function noterRecherche(x) {
+    const cle = (v) => typeof v === "string" ? "q:" + norm(v.trim()) : "o:" + v;
+    recherches = [x, ...recherches.filter((v) => cle(v) !== cle(x))].slice(0, MEM_MAX);
+    boite.ecrire("hv-recherches", recherches);
+  }
   let mesMetiers = boite.lire("hv-metiers").map(String);
   /* Camp du lecteur (hv-camp) : « horde » par défaut, c'est l'hôtel des ventes de la Horde ; « alliance » ; « tous » pour ne
      rien griser. Second élément : 1 pour masquer, dans l'artisanat, les recettes dont le plan est réservé à l'autre camp. */
@@ -558,11 +569,11 @@
     $$(".epingle[data-id]").forEach((b) => {
       const on = epingles.includes(Number(b.dataset.id));
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.title = on ? "Retirer de mes objets" : "Épingler dans mes objets";
-      const t = b.querySelector(".txt"); if (t) t.textContent = on ? "Épinglé" : "Épingler";
+      b.title = on ? "Retirer des favoris" : "Ajouter aux favoris";
+      const t = b.querySelector(".txt"); if (t) t.textContent = on ? "Favori" : "Ajouter aux favoris";
     });
   }
-  const boutonEpingle = (o, grand) => `<button type="button" class="epingle${grand ? " grand" : ""}" data-id="${o.id}" aria-pressed="false" aria-label="Épingler ${esc(o.nom)}">${ETOILE}${grand ? '<span class="txt">Épingler</span>' : ""}</button>`;
+  const boutonEpingle = (o, grand) => `<button type="button" class="epingle${grand ? " grand" : ""}" data-id="${o.id}" aria-pressed="false" aria-label="${esc(o.nom)} en favori">${ETOILE}${grand ? '<span class="txt">Ajouter aux favoris</span>' : ""}</button>`;
 
   // ------------------------------------------------------------------ données
   async function charger(url) {
@@ -898,7 +909,7 @@
     return `<div>${c ? `<div class="nom-l">${lien}${c}</div>` : lien}${sous ? `<span class="en">${sous}</span>` : ""}</div>`;
   };
   const sousNom = (o) => esc([o.en, o.sc || o.classe].filter(Boolean).join(" · "));
-  /* Une ligne d'objet des listes (classement, recherche, mes objets) : cinq cellules.
+  /* Une ligne d'objet des listes (classement, recherche, favoris) : cinq cellules.
      x = { o, med, pl, vj, valj, taux, depj, infos } ; extra = [libellé, html] montré à la place de la courbe sur téléphone. */
   function ligneObjet(x, extra, secEcoul) {
     const o = x.o;
@@ -928,7 +939,7 @@
   /* Tension du marché (02/12/2026) : score de la dernière journée complète, « forte » quand la règle forte tient. */
   const tensionTxt = (o) => nb(o.tn) ? `${o.tn}/4${o.tdeja ? ", déjà en hausse" : o.tforte ? ", forte" : ""}` : VIDE;
   /* Accueil « Maintenant » (05/12/2026, refonte validée par Emmanuel : simplifier l'accès aux informations). Ce que le
-     lecteur peut faire tout de suite d'après son profil (métiers, niveaux, camp, remise) : ses objets épinglés et ce
+     lecteur peut faire tout de suite d'après son profil (métiers, niveaux, camp, remise) : ses favoris et ce
      qu'il ramasse, avec le prix auquel poster ; ce qu'il sait fabriquer et qui vaut le coup ; ce qui se tend. L'or
      échangé et ce qui monte, baisse ou manque sont sur la page Marché. Aucune donnée nouvelle : l'index, data/farm.json,
      data/artisanat.json, et la fiche de chaque objet montré pour son prix conseillé (une quinzaine au plus). */
@@ -977,8 +988,8 @@
     const profil = mes.length ? `<div class="mn-profil">${mes.map((k) => `<span class="mn-m">${esc(metierFr(k))}${niveauDe(k) != null ? `<small>${fmtN(niveauDe(k))}</small>` : ""}</span>`).join("")}<a class="lien" href="#/profil">Régler mon profil</a></div>`
       : `<div class="mn-profil vide-p"><span>Indiquez vos métiers et leur niveau : l'accueil ne montrera que ce qui vous concerne.</span><a class="bouton" href="#/profil">Régler mon profil</a></div>`;
     const pins = epingles.map((i) => D.parId.get(i)).filter(Boolean);
-    const carteMes = pins.length ? carteMn("mes", "Mes objets", "mes", "#/mes-objets", pins.length > 8 ? `Les ${fmtN(pins.length)} objets` : "Tout voir", "En grand, le prix auquel poster maintenant", pins.slice(0, 8).map(ligneAPoster).join(""))
-      : carteMn("mes", "Mes objets", "mes", "", "", "Aucun objet suivi pour l'instant", '<p class="vide">Touchez l\'étoile d\'un objet, dans une liste ou sur sa fiche : il s\'affichera ici avec le prix auquel le poster.</p>');
+    const carteMes = pins.length ? carteMn("mes", "Favoris", "mes", "#/mes-objets", pins.length > 8 ? `Les ${fmtN(pins.length)} favoris` : "Tout voir", "En grand, le prix auquel poster maintenant", pins.slice(0, 8).map(ligneAPoster).join(""))
+      : carteMn("mes", "Favoris", "mes", "", "", "Aucun favori pour l'instant", '<p class="vide">Touchez l\'étoile d\'un objet, dans une liste ou sur sa fiche : il s\'affichera ici avec le prix auquel le poster.</p>');
     const tension = D.index.filter((o) => soutenu(o) && nb(o.tn) && o.tn >= 3 && !o.tdeja).sort((a, b) => (b.tforte - a.tforte) || (b.tn - a.tn) || (b.valj - a.valj));
     const complets = (m.journees || []).filter((j) => j.complet), der = complets[complets.length - 1], prec = complets[complets.length - 2];
     const ligneMarche = der ? `<p class="mn-marche">Le marché, ${esc(dateFr(der.jour, true))} : <b>${montant(der.valeur)}</b> échangés${prec && prec.valeur ? ` ${variation(der.valeur / prec.valeur - 1)} sur la journée complète précédente` : ""}. <a href="#/marche">Voir le marché</a></p>` : `<p class="mn-marche"><a href="#/marche">Voir le marché</a></p>`;
@@ -1040,7 +1051,7 @@
       <section class="carte" aria-labelledby="t-pf-r"><div class="carte-tete"><h2 id="t-pf-r">Ma remise chez les marchands</h2>${aide("remise")}</div>
         <p class="carte-sous">Selon votre réputation : elle baisse le coût des composants achetés au marchand</p>
         <div class="puces" role="group" aria-label="Ma remise chez les marchands">${REMISES.map((k) => `<button type="button" class="puce" data-remise="${k}" aria-pressed="${k === maRemise}">${k}${NBSP}%</button>`).join("")}</div></section>
-      <p class="mn-marche"><a href="#/accueil">Retour à l'accueil</a> · <a href="#/mes-objets">Mes objets${epingles.length ? " (" + fmtN(epingles.length) + ")" : ""}</a></p>`;
+      <p class="mn-marche"><a href="#/accueil">Retour à l'accueil</a> · <a href="#/mes-objets">Favoris${epingles.length ? " (" + fmtN(epingles.length) + ")" : ""}</a></p>`;
     $("#vue").querySelectorAll("[data-niv]").forEach((el) => el.addEventListener("change", () => {
       const k = el.dataset.niv, n = Math.round(Number(el.value));
       if (el.value !== "" && Number.isFinite(n) && n >= 1) {
@@ -1922,7 +1933,7 @@
     const auNiveau = L.filter((x) => (!nm || (x.niv || 0) <= nm) && (!moi || nivMoi(x)) && (!fb || bisDe(x.pid, fb).length));
     /* Les métiers : une puce par métier, les vôtres d'abord, avec le nombre de ses recettes rentables. Un clic retient un
        métier, un second le retire ; le choix peut se mémoriser comme « mes métiers ». L'attribut est data-am et non
-       data-metier : le gestionnaire global des puces .puce[data-metier] (page Mes objets) mémorise le métier au clic. */
+       data-metier : le gestionnaire global des puces .puce[data-metier] (page Favoris) mémorise le métier au clic. */
     const parMetier = metiers.map(([k, v]) => { const l = auNiveau.filter((x) => x.metier === k && !horsRec(x)); return { k, v, c: l.filter((x) => x.coup).length, r: l.filter((x) => x.etat === "rentable").length, p: l.filter((x) => x.etat === "perte").length, n: l.filter((x) => x.etat === "nc").length }; })
       .filter((m) => m.r + m.p + m.n);
     const miens = parMetier.filter((m) => cm.mes.includes(m.k)), estMes = S.length > 0 && memeChoix(S, cm.mes);
@@ -2353,19 +2364,67 @@
       ${tableIndex(hits, (q || "").trim().length < 2 ? "Deux lettres au moins." : "Aucun objet vu à l'hôtel des ventes ne porte ce nom.")}`;
     majEpingles();
   }
+  /* Champ vide, le panneau montre la mémoire (05/12/2026) : les dix dernières recherches, puis les favoris. Dès deux
+     lettres, il montre les objets trouvés, comme avant. Une ligne du panneau est { o, memo } pour un objet (memo : il
+     entre dans la mémoire quand on l'ouvre), { q } pour une recherche gardée, { lien, texte } pour un renvoi. */
   function brancherRecherche() {
     const inp = $("#q"), sug = $("#suggestions");
     let focus = -1, hits = [];
     const fermer = () => { sug.hidden = true; sug.innerHTML = ""; focus = -1; };
-    const aller = (id) => { location.hash = `#/objet/${id}`; inp.value = ""; fermer(); inp.blur(); };
-    const ouvrir = () => {
-      hits = chercher(inp.value, 8);
-      if (norm(inp.value.trim()).length < 2) { fermer(); return; }
-      sug.innerHTML = hits.length ? hits.map((o, i) => `<button type="button" data-id="${o.id}"${i === focus ? ' class="focus"' : ""}><span><span class="nom ${qcl(o.qual)}">${esc(o.nom)}</span><span class="en">${esc([o.en, campCourt(o.id)].filter(Boolean).join(" · "))}</span></span><span class="petit">${pieces(o.mv7 ?? o.pl)}<span class="en">${fmtQ(o.vj)} par jour</span></span></button>`).join("")
-        : '<div class="rien">Aucun objet vu à l\'hôtel des ventes ne porte ce nom.</div>';
-      sug.hidden = false;
-      $$("button", sug).forEach((b) => b.addEventListener("mousedown", (e) => { e.preventDefault(); aller(b.dataset.id); }));
+    const aller = (id, memo) => { if (memo) noterRecherche(Number(id)); location.hash = `#/objet/${id}`; inp.value = ""; fermer(); inp.blur(); };
+    const lancer = (q) => { noterRecherche(q.slice(0, 60)); location.hash = `#/recherche?q=${encodeURIComponent(q)}`; fermer(); inp.blur(); };
+    const choisir = (h) => {
+      if (!h) return;
+      if (h.q != null) { inp.value = h.q; lancer(h.q); }
+      else if (h.lien) { location.hash = h.lien; inp.value = ""; fermer(); inp.blur(); }
+      else aller(h.o.id, h.memo);
     };
+    const ligne = (h, i) => {
+      const cl = i === focus ? " focus" : "";
+      if (h.q != null) { const n = chercher(h.q, 300).length; return `<button type="button" data-i="${i}" class="sug-q${cl}"><span><span class="nom">${LOUPE}${esc(h.q)}</span></span><span class="petit"><span class="en">${n >= 300 ? "300 objets ou plus" : `${fmtN(n)} objet${n > 1 ? "s" : ""}`}</span></span></button>`; }
+      if (h.lien) return `<button type="button" data-i="${i}" class="sug-tout${cl}">${esc(h.texte)}</button>`;
+      const o = h.o;
+      return `<button type="button" data-i="${i}"${cl ? ' class="focus"' : ""}><span><span class="nom ${qcl(o.qual)}">${esc(o.nom)}</span><span class="en">${esc([o.en, campCourt(o.id)].filter(Boolean).join(" · "))}</span></span><span class="petit">${pieces(o.mv7 ?? o.pl)}<span class="en">${fmtQ(o.vj)} par jour</span></span></button>`;
+    };
+    /* le panneau s'arrête au bas de la partie visible de l'écran (clavier du téléphone compris) ou à la barre du bas */
+    const caler = () => {
+      if (sug.hidden) return;
+      const vv = window.visualViewport, nav = $(".nav");
+      let bas = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      if (nav && getComputedStyle(nav).position === "fixed") bas = Math.min(bas, nav.getBoundingClientRect().top);
+      sug.style.maxHeight = Math.max(160, Math.round(bas - sug.getBoundingClientRect().top - 8)) + "px";
+    };
+    const ouvrir = () => {
+      let html;
+      if (norm(inp.value.trim()).length >= 2) {
+        hits = chercher(inp.value, 8).map((o) => ({ o, memo: true }));
+        html = hits.length ? hits.map(ligne).join("") : '<div class="rien">Aucun objet vu à l\'hôtel des ventes ne porte ce nom.</div>';
+      } else if (inp.value.trim()) { fermer(); return; }
+      else {
+        const rec = recherches.map((x) => typeof x === "string" ? { q: x } : { o: D.parId.get(x), memo: true }).filter((h) => h.q != null || h.o);
+        const favs = epingles.map((i) => D.parId.get(i)).filter(Boolean);
+        const fav = favs.slice(0, FAV_SUG).map((o) => ({ o }));
+        if (favs.length > FAV_SUG) fav.push({ lien: "#/mes-objets", texte: `Tous les favoris (${fmtN(favs.length)})` });
+        hits = [...rec, ...fav];
+        if (!hits.length) { fermer(); return; }
+        html = (rec.length ? `<div class="sug-t"><span>Recherches récentes</span><button type="button" data-eff>Effacer</button></div>${rec.map((h, i) => ligne(h, i)).join("")}` : "")
+          + (fav.length ? `<div class="sug-t"><span>Favoris</span></div>${fav.map((h, i) => ligne(h, rec.length + i)).join("")}` : "");
+      }
+      sug.innerHTML = html;
+      sug.hidden = false;
+      caler();
+      const f = $(".focus", sug);
+      if (f) f.scrollIntoView({ block: "nearest" });
+    };
+    /* mousedown et non click : le champ garde le focus, la liste peut défiler sans se fermer */
+    sug.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-eff")) { recherches = []; boite.ecrire("hv-recherches", recherches); focus = -1; ouvrir(); return; }
+      choisir(hits[Number(b.dataset.i)]);
+    });
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", caler);
     inp.addEventListener("input", () => { focus = -1; ouvrir(); });
     inp.addEventListener("focus", ouvrir);
     inp.addEventListener("blur", () => setTimeout(fermer, 120));
@@ -2376,18 +2435,19 @@
     });
     $("#recherche").addEventListener("submit", (e) => {
       e.preventDefault();
-      if (focus >= 0 && hits[focus]) { aller(hits[focus].id); return; }
-      if (inp.value.trim().length >= 2) { location.hash = `#/recherche?q=${encodeURIComponent(inp.value.trim())}`; fermer(); inp.blur(); }
+      if (focus >= 0 && hits[focus]) { choisir(hits[focus]); return; }
+      const q = inp.value.trim();
+      if (q.length >= 2) lancer(q);
     });
   }
 
-  // -------------------------------------------------------- mes objets, mes métiers
+  // ------------------------------------------------------------ favoris, mes métiers
   function vueMesObjets() {
-    titre("Mes objets");
+    titre("Favoris");
     const rendre = () => {
       const xs = epingles.map((i) => D.parId.get(i)).filter(Boolean);
-      $("#vue").innerHTML = `<div class="titre-page"><h1>Mes objets</h1>${aide("mes")}<p class="sous">${xs.length ? `${fmtN(xs.length)} objet${xs.length > 1 ? "s" : ""} épinglé${xs.length > 1 ? "s" : ""}, chiffres des 7 derniers jours` : ""}</p></div>
-        ${tableIndex(xs, "Aucun objet épinglé. Touchez l'étoile d'un objet, dans une liste ou sur sa fiche, pour le retrouver ici.")}
+      $("#vue").innerHTML = `<div class="titre-page"><h1>Favoris</h1>${aide("mes")}<p class="sous">${xs.length ? `${fmtN(xs.length)} favori${xs.length > 1 ? "s" : ""}, chiffres des 7 derniers jours` : ""}</p></div>
+        ${tableIndex(xs, "Aucun favori. Touchez l'étoile d'un objet, dans une liste ou sur sa fiche, pour le retrouver ici et sous le champ de recherche.")}
         <p class="mn-marche">Métiers, niveaux, camp et remise chez les marchands : <a href="#/profil">Mon profil</a>${mesMetiers.length ? ` (${esc(mesMetiers.map(metierFr).join(", "))})` : ""}</p>`;
       majEpingles();
     };
@@ -2521,7 +2581,7 @@
   const ONGLET = { accueil: "accueil", farm: "vendre", "mes-objets": "vendre", classement: "vendre", objet: "vendre", recherche: "vendre",
     artisanat: "fabriquer", recette: "fabriquer", faveur: "fabriquer", tension: "tension", profil: "profil", marche: "profil", anomalies: "profil", methode: "profil" };
   const SOUS = {
-    vendre: [["farm", "#/farm", "Ce que je ramasse"], ["mes-objets", "#/mes-objets", "Mes objets"], ["classement", "#/classement", "Tout"]],
+    vendre: [["farm", "#/farm", "Ce que je ramasse"], ["mes-objets", "#/mes-objets", "Favoris"], ["classement", "#/classement", "Tout"]],
     fabriquer: [["artisanat", "#/artisanat", "Recettes"], ["faveur", "#/faveur", "Plans en Faveur"]],
     profil: [["profil", "#/profil", "Profil"],["marche", "#/marche", "Le marché"], ["anomalies", "#/anomalies", "Anomalies"], ["methode", "#/methode", "Méthode"]],
   };

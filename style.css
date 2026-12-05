@@ -723,7 +723,9 @@ a.etq-fv:hover { text-decoration: none; background: #4a401f; }
 .ad-g { font-size: 12.5px; color: var(--up); font-variant-numeric: tabular-nums; }
 .ad-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; color: var(--fg-3); font-size: 12.5px; }
 .ad-pied .puce { padding: 3px 10px; font-size: 12.5px; }
-.ar { background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px; margin: 0 0 12px; }
+/* « details.ar » et non « .ar » : la pièce d'argent des prix porte aussi la classe ar (.p.ar) et prenait la bordure,
+   le coin et la marge basse de ce bloc (elle flottait 12 px au-dessus de la ligne, du 03/12 au 05/12/2026). */
+details.ar { background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px; margin: 0 0 12px; }
 .ar > summary { cursor: pointer; padding: 8px 14px; font-size: 13px; color: var(--fg-2); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; list-style: none; }
 .ar > summary::-webkit-details-marker { display: none; }
 .ar > summary::before { content: "▸"; color: var(--fg-3); font-size: 11px; }

@@ -731,18 +731,30 @@
       const mous = cfg.jours.map((_, i) => cfg.moustache ? cfg.moustache(i) : null);
       const maxB = Math.max(0, ...cfg.bas.barres.flatMap((s) => s.valeurs.map((v) => v || 0)), ...mous.filter(Boolean).map((m) => m[1]));
       if (!n || (!vh.length && !(maxB > 0))) { cont.innerHTML = `<p class="rien">${esc(cfg.vide || "Aucune donnée sur cette fenêtre.")}</p>`; return; }
-      const u = unitePrix(vh.length ? Math.max(...vh.map(Math.abs)) : 0), pv = vh.map((v) => v / u.div);
+      /* Axe des prix borné (cfg.haut.borner, 05/12/2026) : une pointe isolée, plus de deux fois au-dessus du neuvième
+         décile, écrasait toute la courbe (Barre de thorium : un plancher à 4,5 po le premier jour pour des prix de 20 pa).
+         L'axe s'arrête à la plus haute valeur ordinaire ; les trois derniers jours ne sont jamais coupés, une hausse
+         récente reste lisible. Une pointe coupée est tracée en haut du panneau par un triangle, la bulle donne sa valeur. */
+      let plaf = null;
+      if (cfg.haut.borner && vh.length >= 8) {
+        const tri = [...vh].sort((a, b) => a - b), p90 = tri[Math.floor((tri.length - 1) * .9)];
+        const fin = cfg.haut.lignes.flatMap((l) => l.valeurs.slice(-3)).filter((v) => v != null);
+        const ordinaire = Math.max(...tri.filter((v) => v <= 2 * p90), ...fin);
+        if (p90 > 0 && tri[tri.length - 1] > ordinaire) plaf = ordinaire;
+      }
+      const vhb = plaf == null ? vh : vh.map((v) => Math.min(v, plaf));
+      const u = unitePrix(vhb.length ? Math.max(...vhb.map(Math.abs)) : 0), pv = vhb.map((v) => v / u.div);
       const ep = echelle(pv.length ? Math.min(...pv) : 0, pv.length ? Math.max(...pv) : 1, 4), eb = echelle(0, maxB, 3), es = st ? echelle(0, vs.length ? Math.max(...vs) : 1, 3) : null;
       const libs = ep.ticks.map((t) => fmtAxe(t, ep)).concat(eb.ticks.map((t) => fmtAxe(t, eb))).concat(es ? es.ticks.map((t) => fmtAxe(t, es)) : []);
       const mg = Math.max(etroit ? 30 : 38, Math.ceil(Math.max(...libs.map((s) => s.length)) * 6.3) + 11), md = etroit ? 6 : 12;
       const hp = etroit ? 176 : 232, hv = etroit ? 96 : 124, hs = st ? (etroit ? 84 : 110) : 0, t1 = 22, entre = 38, bas = 24;
       const H = t1 + hp + entre + (st ? hs + entre : 0) + hv + bas, slot = (W - mg - md) / n, xc = (i) => mg + (i + .5) * slot;
-      const yp = (c) => t1 + (ep.max - c / u.div) * hp / ((ep.max - ep.min) || 1);
+      const yp = (c) => t1 + (ep.max - (plaf != null && c > plaf ? ep.max : c / u.div)) * hp / ((ep.max - ep.min) || 1);
       const ts = t1 + hp + entre, ys0 = ts + hs, ys = (v) => ys0 - v * hs / ((es && es.max) || 1);
       const tv = ts + (st ? hs + entre : 0), y0 = tv + hv, yv = (v) => y0 - v * hv / (eb.max || 1);
       let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0" aria-label="${esc(cfg.titre)} Flèches gauche et droite pour lire jour par jour, Échap pour quitter.">`;
       for (let i = 0; i < n; i++) if (cfg.bande && cfg.bande(i)) s += `<rect class="bande" x="${f1(mg + i * slot)}" y="${t1}" width="${f1(slot)}" height="${y0 - t1}"/>`;
-      s += `<text class="titre-panneau" x="0" y="11">${esc(cfg.haut.titre)}, ${u.nom}</text>${st ? `<text class="titre-panneau" x="0" y="${ts - 11}">${esc(st.titre)}</text>` : ""}<text class="titre-panneau" x="0" y="${tv - 11}">${esc(cfg.bas.titre)}</text>`;
+      s += `<text class="titre-panneau" x="0" y="11">${esc(cfg.haut.titre)}, ${u.nom}${plaf != null ? ", pointes coupées ▲" : ""}</text>${st ? `<text class="titre-panneau" x="0" y="${ts - 11}">${esc(st.titre)}</text>` : ""}<text class="titre-panneau" x="0" y="${tv - 11}">${esc(cfg.bas.titre)}</text>`;
       for (const t of ep.ticks) s += `<line class="${t === 0 && ep.min < 0 ? "axe" : "grille"}" x1="${mg}" x2="${W - md}" y1="${f1(yp(t * u.div))}" y2="${f1(yp(t * u.div))}"/><text class="tick" x="${mg - 7}" y="${f1(yp(t * u.div) + 4)}" text-anchor="end">${fmtAxe(t, ep)}</text>`;
       for (const t of eb.ticks) s += `<line class="${t ? "grille" : "axe"}" x1="${mg}" x2="${W - md}" y1="${f1(yv(t))}" y2="${f1(yv(t))}"/><text class="tick" x="${mg - 7}" y="${f1(yv(t) + 4)}" text-anchor="end">${fmtAxe(t, eb)}</text>`;
       if (st) for (const t of es.ticks) s += `<line class="${t ? "grille" : "axe"}" x1="${mg}" x2="${W - md}" y1="${f1(ys(t))}" y2="${f1(ys(t))}"/><text class="tick" x="${mg - 7}" y="${f1(ys(t) + 4)}" text-anchor="end">${fmtAxe(t, es)}</text>`;
@@ -757,16 +769,17 @@
       mous.forEach((m, i) => { if (m && m[1] > m[0]) s += `<line class="moustache" x1="${f1(xc(i))}" x2="${f1(xc(i))}" y1="${f1(yv(m[0]))}" y2="${f1(yv(m[1]))}"/>`; });
       /* prix : lignes de 2 px, marqueurs cerclés de la couleur du fond */
       const rm = n > 45 ? 0 : etroit || n > 21 ? 3.5 : 4;
-      const tracer = (lignes, y) => { for (const l of lignes) {
+      const tracer = (lignes, y, coupe) => { for (const l of lignes) {
         let d = "", ouvert = false;
         l.valeurs.forEach((v, i) => { if (v == null) { ouvert = false; return; } d += (ouvert ? " L" : " M") + f1(xc(i)) + "," + f1(y(v)); ouvert = true; });
         if (d) s += `<path class="ligne-serie${l.fin ? " fine" : ""}" d="${d.trim()}" stroke="${l.couleur}"/>`;
         l.valeurs.forEach((v, i) => {
           const seul = v != null && l.valeurs[i - 1] == null && l.valeurs[i + 1] == null;
+          if (v != null && coupe && coupe(v)) { s += `<path class="marqueur" d="M${f1(xc(i) - 5)},${f1(y(v) + 4)} L${f1(xc(i))},${f1(y(v) - 5)} L${f1(xc(i) + 5)},${f1(y(v) + 4)} Z" fill="${l.couleur}"/>`; return; }
           if (v != null && (rm || seul)) s += `<circle class="marqueur" cx="${f1(xc(i))}" cy="${f1(y(v))}" r="${l.fin ? Math.max(2, (rm || 3) - 1) : (rm || 3)}" fill="${l.couleur}"/>`;
         });
       } };
-      tracer(cfg.haut.lignes, yp);
+      tracer(cfg.haut.lignes, yp, plaf != null ? (v) => v > plaf : null);
       if (st) tracer(st.lignes, ys);
       s += `<line class="croix" x1="0" x2="0" y1="${t1}" y2="${y0}" visibility="hidden"/><rect class="zone" x="${mg}" y="0" width="${f1(W - mg - md)}" height="${H}"/></svg>`;
       cont.innerHTML = s;
@@ -1522,7 +1535,7 @@
     majEpingles();
     $$("[data-fenetre]", vue).forEach((b) => b.addEventListener("click", () => majHash({ fenetre: b.dataset.fenetre })));
     graphiquePanneaux($("#g-pv"), { jours, titre: `Prix, stock et volumes par jour de ${o.nom}.`, vide: "Aucun relevé sur cette fenêtre.",
-      haut: { titre: "Prix", lignes: [{ couleur: C.pl, valeurs: serie.map((l) => l ? l.plancher : null) }, { couleur: C.med, valeurs: serie.map((l) => l && l.vendus ? l.med_vendu : null) }] },
+      haut: { titre: "Prix", borner: true, lignes: [{ couleur: C.pl, valeurs: serie.map((l) => l ? l.plancher : null) }, { couleur: C.med, valeurs: serie.map((l) => l && l.vendus ? l.med_vendu : null) }] },
       stock: { titre: "Stock en vente, en unités", lignes: [{ couleur: C.stock, valeurs: serie.map((l) => l ? l.stock : null) }, { couleur: C.stockfin, fin: true, valeurs: serie.map((l) => l ? l.stock_fin : null) }] },
       bas: { titre: "Volumes, en unités", barres: [{ couleur: C.dep, valeurs: serie.map((l) => l ? (l.deposes || 0) : 0) }, { couleur: C.vendus, valeurs: serie.map((l) => ventes(l).v) }] },
       bande: (i) => { const j = journee(jours[i]); return j && !j.complet; },
@@ -1553,7 +1566,7 @@
      lecteur y règle quelque chose ; il se replie dès qu'il agit au-dessus de la liste (métier, tuile, tri, état, filtre)
      et à chaque arrivée sur l'onglet (04/12/2026, retour d'usage de CB4-EXP : ouvert, il repoussait la première recette
      de 655 à 1 004 px sur un téléphone, le temps de toute la visite). */
-  let arOuvert = false, arDefile = false;
+  let arOuvert = false, arDefile = false, amX = 0;
   const PAR_NIVEAU = 5;
   const optionsMetier = (liste, cm) => (cm.mes.length ? `<option value="mes"${cm.choix === "mes" ? " selected" : ""}>Mes métiers (${esc(cm.mes.map(metierFr).join(", "))})</option>` : "")
     + `<option value="${cm.mes.length ? "tous" : ""}"${cm.choix === "" ? " selected" : ""}>Tous</option>` + liste.map(([k, v]) => `<option value="${esc(k)}"${k === cm.choix ? " selected" : ""}>${esc(v)}</option>`).join("");
@@ -1729,7 +1742,12 @@
       + (cm.mes.length && !estMes ? `<button type="button" class="puce am-a" id="a-mes" title="Revenir à vos métiers mémorisés : ${esc(nomsMes)}">Mes métiers</button>` : "")
       + (S.length && !estMes ? '<button type="button" class="puce am-a" id="a-memo" title="Ce choix sera appliqué d\'office à l\'ouverture d\'Artisanat et de Farm. Il reste dans ce navigateur : rien n\'est envoyé.">Mémoriser comme mes métiers</button>' : "")
       + (estMes ? '<span class="am-etat">Vos métiers mémorisés sont appliqués.</span>' : "") + aide("vueGlobale");
+    /* Sur téléphone la rangée des métiers défile : la remettre où le lecteur l'a laissée, et y amener le métier retenu
+       s'il est hors de vue (05/12/2026 : après un choix, la puce choisie repartait hors de l'écran). */
+    { const am = $("#a-metiers"), pr = am.querySelector('[aria-pressed="true"]'); am.scrollLeft = amX; amX = 0;
+      if (pr && am.scrollWidth > am.clientWidth) { const ra = am.getBoundingClientRect(), rb = pr.getBoundingClientRect(); if (rb.left < ra.left || rb.right > ra.right) am.scrollLeft += rb.left - ra.left - 14; } }
     $("#a-metiers").querySelectorAll("[data-am]").forEach((b) => b.addEventListener("click", () => {
+      amX = $("#a-metiers").scrollLeft;
       const s = new Set(S); if (s.has(b.dataset.am)) s.delete(b.dataset.am); else s.add(b.dataset.am);
       majHash({ metier: versHash(s) });
     }));
@@ -1840,7 +1858,10 @@
     if (!brut) { vue.innerHTML = `${retour}<div class="titre-page"><h1>Recette ${esc(spell)}</h1></div><p class="attente">Recette inconnue de l'export SkillUp, ou sans produit.</p>`; return; }
     const r = tab(rec.colonnes, [brut])[0], composants = r.composants || [], produit = r.produit || [null, 1], qp = produit[1] || 1, nom = r.nom_en || "recette " + spell;
     const ia = art.colonnes.indexOf("spell"), a = tab(art.colonnes, art.lignes.filter((l) => l[ia] === spell))[0] || null, prod = D.parId.get(produit[0]);
-    titre(nom);
+    /* Titre en français (05/12/2026) : le nom du produit, comme dans la liste de l'Artisanat ; le nom anglais de la
+       recette suit dans la ligne du dessous. */
+    const nomFr = prod && prod.nom && !/^Objet \d+$/.test(prod.nom) ? prod.nom : nom;
+    titre(nomFr);
     const compInfo = new Map((a ? a.composants || [] : []).filter((x) => x[2] != null).map((x) => [x[0], x]));
     const chiffree = !!a && a.etat !== "non_chiffrable";
     const fragile = chiffree && a.fragile ? etqFragile({ fragile: true, marge7: a.marge }) : "";
@@ -1872,8 +1893,8 @@
     }
     const tuile = (l, v, d) => `<div class="cle-t"><div class="l">${l}</div><div class="v">${v}</div><div class="d"><span>${d}</span></div></div>`;
     vue.innerHTML = `${retour}
-      <div class="o-tete"><h1>${esc(nom)}</h1>${a ? etqCamp(campVu(a.camp, spell), r.metier, a.lien, infoCamp) : ""}${etqCampObj(produit[0], true)}${a ? etqRecharge(a.recharge_h ?? null) : ""}${a ? etqFaveur(a.faveur) : ""}${fragile}</div>
-      <p class="o-sous"><b>${esc(metierFr(r.metier))}</b>${r.niveau ? ` · niveau ${fmtN(r.niveau)}` : ""} · donne ${qp !== 1 ? fmtN(qp, 2) + " × " : ""}${prod ? `<a class="nom ${qcl(prod.qual)}" href="#/objet/${prod.id}">${esc(prod.nom)}</a>` : esc("objet " + produit[0])} · <a href="${WHS(spell)}" target="_blank" rel="noopener">Wowhead ↗</a></p>
+      <div class="o-tete"><h1>${esc(nomFr)}</h1>${a ? etqCamp(campVu(a.camp, spell), r.metier, a.lien, infoCamp) : ""}${etqCampObj(produit[0], true)}${a ? etqRecharge(a.recharge_h ?? null) : ""}${a ? etqFaveur(a.faveur) : ""}${fragile}</div>
+      <p class="o-sous">${nomFr !== nom ? `<span lang="en">${esc(nom)}</span> · ` : ""}<b>${esc(metierFr(r.metier))}</b>${r.niveau ? ` · niveau ${fmtN(r.niveau)}` : ""} · donne ${qp !== 1 ? fmtN(qp, 2) + " × " : ""}${prod ? `<a class="nom ${qcl(prod.qual)}" href="#/objet/${prod.id}">${esc(prod.nom)}</a>` : esc("objet " + produit[0])} · <a href="${WHS(spell)}" target="_blank" rel="noopener">Wowhead ↗</a></p>
       ${a ? avisCamp({ camp: campVu(a.camp, spell), lien: a.lien, plan: a.plan, metier: r.metier, info: infoCamp }) : ""}${avisCampObj(prod || { id: produit[0], nom: "" }, true)}
       ${blocApprendre(AP ? cheminsRecette(spell, AP, r.metier, r.niveau) : [], undefined, undefined, suffixeDiff(spell, r.metier))}
       ${chiffree ? `<div class="tuiles">
@@ -2271,6 +2292,8 @@
     $$(".nav a").forEach((a) => { const on = a.dataset.vue === groupe; a.classList.toggle("actif", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const focusId = document.activeElement && document.activeElement.id, change = chemin !== cheminCourant;
     cheminCourant = chemin;
+    /* Le texte cherché ne reste dans le champ que sur la page de ses résultats (05/12/2026). */
+    if (change && vue !== "recherche" && focusId !== "q") { const champ = $("#q"); if (champ && champ.value) champ.value = ""; }
     D.graphiques = []; D.surTri = null; D.rafraichir = null;
     fermerAide(); info.hidden = true;
     if (change) window.scrollTo(0, 0);
